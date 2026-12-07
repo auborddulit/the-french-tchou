@@ -26,12 +26,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Préparer la clé de signature
+        id: keys
         env:
           KEYSTORE_BASE64: ${{ secrets.TCHOU_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
         shell: bash
         run: |
+          exec > >(tee "$RUNNER_TEMP/keys.log") 2>&1
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             {
@@ -41,6 +43,19 @@ jobs:
               # Keystore PKCS12 : la clé a le même mot de passe que le keystore.
               echo "TCHOU_KEY_PASSWORD=$KEYSTORE_PASSWORD"
             } >> "$GITHUB_ENV"
+            # Diagnostic sans rien révéler : le mot de passe ouvre-t-il le fichier ? l'alias existe-t-il ?
+            if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.txt" 2>&1; then
+              echo "DIAG keystore: mot de passe OK"
+              if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+                echo "DIAG alias: OK"
+              else
+                echo "DIAG alias: introuvable"
+              fi
+            else
+              echo "DIAG keystore: mot de passe refusé ou fichier illisible"
+            fi
+            echo "DIAG empreinte SHA-256 du fichier: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-12)"
+            rm -f "$RUNNER_TEMP/ks.txt"
             echo "Signature avec la clé privée du dépôt."
           else
             echo "Aucun secret TCHOU_KEYSTORE_BASE64 : signature avec la clé de développement."
@@ -99,6 +114,8 @@ jobs:
             echo "resultat: ${RESULT}"
             echo "commit: ${GITHUB_SHA}"
             echo "date: $(date -u +%FT%TZ)"
+            echo
+            grep "^DIAG" "$RUNNER_TEMP/keys.log" 2>/dev/null || true
             echo
             echo "== erreurs =="
             grep -E "^e: |error:|FAILED|What went wrong|Could not|Exception" build.log | grep -v "^\s*at " | head -80 || true
