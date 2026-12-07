@@ -43,13 +43,22 @@ jobs:
               # Keystore PKCS12 : la clé a le même mot de passe que le keystore.
               echo "TCHOU_KEY_PASSWORD=$KEYSTORE_PASSWORD"
             } >> "$GITHUB_ENV"
-            # Diagnostic sans rien révéler : le mot de passe ouvre-t-il le fichier ? l'alias existe-t-il ?
+            # Diagnostic sans rien révéler : le mot de passe ouvre-t-il le fichier ? la clé existe-t-elle ?
             if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.txt" 2>&1; then
               echo "DIAG fichier de cle: ouverture OK"
               if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
                 echo "DIAG nom de la cle: OK"
               else
-                echo "DIAG nom de la cle: introuvable"
+                # Le fichier ne contient qu'une clé privée ? On la prend, quel que soit le nom indiqué.
+                N=$(grep -c "PrivateKeyEntry" "$RUNNER_TEMP/ks.txt" || true)
+                if [ "$N" = "1" ]; then
+                  FOUND=$(grep "PrivateKeyEntry" "$RUNNER_TEMP/ks.txt" | cut -d, -f1)
+                  echo "::add-mask::$FOUND"
+                  echo "TCHOU_KEY_ALIAS=$FOUND" >> "$GITHUB_ENV"
+                  echo "DIAG nom de la cle: absent du fichier, la seule cle privee du fichier est utilisee"
+                else
+                  echo "DIAG nom de la cle: introuvable ($N cles privees dans le fichier)"
+                fi
               fi
             else
               echo "DIAG fichier de cle: ouverture refusee (mot de passe faux ou fichier abime)"
