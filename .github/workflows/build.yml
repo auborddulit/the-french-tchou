@@ -45,14 +45,14 @@ jobs:
             } >> "$GITHUB_ENV"
             # Diagnostic sans rien révéler : le mot de passe ouvre-t-il le fichier ? l'alias existe-t-il ?
             if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.txt" 2>&1; then
-              echo "DIAG keystore: mot de passe OK"
+              echo "DIAG fichier de cle: ouverture OK"
               if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
-                echo "DIAG alias: OK"
+                echo "DIAG nom de la cle: OK"
               else
-                echo "DIAG alias: introuvable"
+                echo "DIAG nom de la cle: introuvable"
               fi
             else
-              echo "DIAG keystore: mot de passe refusé ou fichier illisible"
+              echo "DIAG fichier de cle: ouverture refusee (mot de passe faux ou fichier abime)"
             fi
             echo "DIAG empreinte SHA-256 du fichier: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-12)"
             rm -f "$RUNNER_TEMP/ks.txt"
