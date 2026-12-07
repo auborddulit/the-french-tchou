@@ -28,7 +28,16 @@ Tchou ne demande aucune permission réseau. Les billets restent dans le stockage
 
 ## Signature
 
-Les APK publiés ici sont signés avec une **clé de développement publique** (`keystore/dev.keystore`), pour que chaque nouvelle version puisse mettre à jour la précédente. Pour signer avec une clé privée, ajoute dans les secrets du dépôt un keystore et indique son chemin et ses mots de passe dans les variables `TCHOU_KEYSTORE_FILE`, `TCHOU_KEYSTORE_PASSWORD`, `TCHOU_KEY_ALIAS` et `TCHOU_KEY_PASSWORD`.
+Si les secrets du dépôt contiennent une clé, les APK sont signés avec elle :
+
+| Secret | Contenu |
+|---|---|
+| `TCHOU_KEYSTORE_BASE64` | le fichier `.jks` encodé en base64 |
+| `TCHOU_KEYSTORE_PASSWORD` | le mot de passe du keystore |
+| `TCHOU_KEY_ALIAS` | l'alias de la clé |
+| `TCHOU_KEY_PASSWORD` | le mot de passe de la clé (facultatif s'il est identique) |
+
+Sans ces secrets, ils sont signés avec une **clé de développement publique** (`keystore/dev.keystore`), utile seulement pour les essais.
 
 ## Compiler soi-même
 

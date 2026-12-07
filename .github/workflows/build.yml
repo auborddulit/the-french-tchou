@@ -25,6 +25,28 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Préparer la clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TCHOU_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TCHOU_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "TCHOU_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "TCHOU_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "TCHOU_KEY_ALIAS=$KEY_ALIAS"
+              # Sans mot de passe de clé séparé, on reprend celui du keystore.
+              echo "TCHOU_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "Signature avec la clé privée du dépôt."
+          else
+            echo "Aucun secret TCHOU_KEYSTORE_BASE64 : signature avec la clé de développement."
+          fi
+
       - name: Compiler et tester
         id: build
         shell: bash
