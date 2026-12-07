@@ -88,6 +88,10 @@ jobs:
 
       - name: Publier l'état de la compilation (branche ci-status)
         if: always()
+        env:
+          S1: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
+          S2: ${{ secrets.TCHOU_KEY_ALIAS }}
+          S3: ${{ secrets.TCHOU_KEY_PASSWORD }}
         shell: bash
         run: |
           RESULT="${{ steps.build.outcome }}"
@@ -98,12 +102,25 @@ jobs:
             echo "date: $(date -u +%FT%TZ)"
             echo
             echo "== erreurs =="
-            grep -E "^e: |error:|FAILED|What went wrong|Could not|> Task .*FAILED|Exception" build.log | head -150 || true
+            grep -E "^e: |error:|FAILED|What went wrong|Could not|Exception" build.log | grep -v "^\s*at " | head -80 || true
             echo
             echo "== fin du journal =="
-            tail -n 250 build.log || true
-          } > /tmp/status/status.txt
-          cp build.log /tmp/status/build.log 2>/dev/null || true
+            tail -n 120 build.log || true
+          } > /tmp/status/raw.txt
+          # Le dépôt est public : on efface toute trace des secrets avant de publier,
+          # ainsi que toute ligne qui parle de clé ou de keystore.
+          python3 - <<'PY'
+          import os
+          text = open('/tmp/status/raw.txt', encoding='utf-8', errors='replace').read()
+          for name in ('S1', 'S2', 'S3'):
+              value = os.environ.get(name, '')
+              if value:
+                  text = text.replace(value, '***')
+          lines = [l if not any(k in l.lower() for k in ('alias', 'keystore', 'password', '.jks', 'signing')) else '[ligne masquée : signature]'
+                   for l in text.splitlines()]
+          open('/tmp/status/status.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+          PY
+          rm /tmp/status/raw.txt
           cd /tmp/status
           git init -q
           git checkout -q -b ci-status
