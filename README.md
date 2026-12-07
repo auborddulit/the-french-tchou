@@ -34,8 +34,7 @@ Si les secrets du dépôt contiennent une clé, les APK sont signés avec elle :
 |---|---|
 | `TCHOU_KEYSTORE_BASE64` | le fichier `.jks` encodé en base64 |
 | `TCHOU_KEYSTORE_PASSWORD` | le mot de passe du keystore |
-| `TCHOU_KEY_ALIAS` | l'alias de la clé |
-| `TCHOU_KEY_PASSWORD` | le mot de passe de la clé (facultatif s'il est identique) |
+| `TCHOU_KEY_ALIAS` | l'alias de la clé (keystore PKCS12 : même mot de passe que le keystore) |
 
 Sans ces secrets, ils sont signés avec une **clé de développement publique** (`keystore/dev.keystore`), utile seulement pour les essais.
 

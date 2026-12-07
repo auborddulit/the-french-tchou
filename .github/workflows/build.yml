@@ -30,7 +30,6 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.TCHOU_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.TCHOU_KEY_PASSWORD }}
         shell: bash
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
@@ -39,8 +38,8 @@ jobs:
               echo "TCHOU_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
               echo "TCHOU_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
               echo "TCHOU_KEY_ALIAS=$KEY_ALIAS"
-              # Sans mot de passe de clé séparé, on reprend celui du keystore.
-              echo "TCHOU_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+              # Keystore PKCS12 : la clé a le même mot de passe que le keystore.
+              echo "TCHOU_KEY_PASSWORD=$KEYSTORE_PASSWORD"
             } >> "$GITHUB_ENV"
             echo "Signature avec la clé privée du dépôt."
           else
