@@ -1,6 +1,12 @@
 package io.github.auborddulit.tchou.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,6 +134,22 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                                 fontSize = 13.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                    val preview = remember(draft.barcodePng) {
+                        draft.barcodePng?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
+                    }
+                    if (preview != null) Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(4.dp)) {
+                            Image(preview, "Code trouvé dans le PDF", Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
+                        }
+                        Text(
+                            "Voici le code qui sera affiché au contrôle. Vérifie que c'est bien celui du billet.",
+                            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp, modifier = Modifier.weight(1f),
+                        )
                     }
                     if (s.forms.size > 1) {
                         Segmented(

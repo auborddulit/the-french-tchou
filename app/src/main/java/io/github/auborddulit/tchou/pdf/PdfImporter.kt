@@ -21,7 +21,13 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.datamatrix.DataMatrixReader
 import com.google.zxing.pdf417.PDF417Reader
 import com.google.zxing.qrcode.QRCodeReader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import kotlinx.coroutines.Dispatchers
@@ -69,27 +75,32 @@ object PdfImporter {
             throw ImportException("Tchou n'a pas le droit de lire ce fichier.", e)
         }
 
-        val texts = try {
-            extractTexts(pdf)
-        } catch (e: Exception) {
-            throw ImportException("Ce fichier n'est pas un PDF lisible.", e)
-        }
-
         val drafts = mutableListOf<TicketDraft>()
-        try {
-            ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                PdfRenderer(fd).use { renderer ->
-                    for (i in 0 until renderer.pageCount) {
-                        val text = texts.getOrElse(i) { "" }
-                        val code = renderer.openPage(i).use { page -> findAndCropCode(page, File(dir, "code-$i.png")) }
-                        drafts += TicketDraft(i, TicketParser.parse(text), text, code?.first, code?.second)
+        val doc = try {
+            PDDocument.load(pdf)
+        } catch (e: Exception) {
+            throw ImportException("Ce fichier n'est pas un PDF lisible (ou il est protégé par un mot de passe).", e)
+        }
+        doc.use {
+            try {
+                ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                    PdfRenderer(fd).use { renderer ->
+                        for (i in 0 until renderer.pageCount) {
+                            val text = runCatching { extractText(doc, i + 1) }.getOrDefault("")
+                            val out = File(dir, "code-$i.png")
+                            // 1. Le code est souvent une image intégrée au PDF : on la lit telle quelle.
+                            val code = runCatching { findEmbeddedCode(doc, i, out) }.getOrNull()
+                                // 2. Sinon (code dessiné en vectoriel, comme sur les billets OUIGO), on cherche dans la page.
+                                ?: renderer.openPage(i).use { page -> findAndCropCode(page, out) }
+                            drafts += TicketDraft(i, TicketParser.parse(text), text, code?.first, code?.second)
+                        }
                     }
                 }
+            } catch (e: SecurityException) {
+                throw ImportException("Ce PDF est protégé par un mot de passe.", e)
+            } catch (e: java.io.IOException) {
+                throw ImportException("Ce fichier n'est pas un PDF lisible.", e)
             }
-        } catch (e: SecurityException) {
-            throw ImportException("Ce PDF est protégé par un mot de passe.", e)
-        } catch (e: java.io.IOException) {
-            throw ImportException("Ce fichier n'est pas un PDF lisible.", e)
         }
 
         // On garde les pages qui ressemblent à un billet : un code, ou au moins un horaire.
@@ -99,17 +110,13 @@ object PdfImporter {
 
     // ------------------------------------------------------------------ texte
 
-    /** Texte de chaque page, colonne par colonne (comme on le lit). */
-    private fun extractTexts(pdf: File): List<String> {
-        PDDocument.load(pdf).use { doc ->
-            return (1..doc.numberOfPages).map { n ->
-                val stripper = PositionalTextStripper()
-                stripper.startPage = n
-                stripper.endPage = n
-                stripper.getText(doc)
-                stripper.buildText()
-            }
-        }
+    /** Texte d'une page, colonne par colonne (comme on le lit). */
+    private fun extractText(doc: PDDocument, pageNumber: Int): String {
+        val stripper = PositionalTextStripper()
+        stripper.startPage = pageNumber
+        stripper.endPage = pageNumber
+        stripper.getText(doc)
+        return stripper.buildText()
     }
 
     /**
@@ -165,31 +172,114 @@ object PdfImporter {
 
     // ------------------------------------------------------------------ code
 
-    private val READERS: List<Pair<Reader, BarcodeFormat>> = listOf(
-        AztecReader() to BarcodeFormat.AZTEC,
-        PDF417Reader() to BarcodeFormat.PDF_417,
-        DataMatrixReader() to BarcodeFormat.DATA_MATRIX,
-        QRCodeReader() to BarcodeFormat.QR_CODE,
-    )
+    private val HINTS = mapOf(DecodeHintType.TRY_HARDER to true)
 
-    /** Cherche le code du billet (Aztec en priorité), le redessine en haute définition et l'enregistre en PNG. */
+    /** Formats de billets, du plus probable au moins probable. Le QR code passe en dernier :
+     *  sur certains billets TER, c'est un simple lien vers un site, pas le titre de transport. */
+    private val TICKET_READERS: List<Reader> = listOf(AztecReader(), PDF417Reader(), DataMatrixReader())
+
+    private fun isTicketQr(r: Result) =
+        r.barcodeFormat == BarcodeFormat.QR_CODE && !r.text.orEmpty().trim().startsWith("http", ignoreCase = true)
+
+    private fun tryReaders(source: LuminanceSource, readers: List<Reader>): Result? {
+        // GlobalHistogram d'abord : c'est lui qui lit le mieux les codes Aztec rendus depuis un PDF.
+        for (binarizer in listOf(GlobalHistogramBinarizer(source), HybridBinarizer(source))) {
+            val bitmap = BinaryBitmap(binarizer)
+            for (reader in readers) {
+                try {
+                    return reader.decode(bitmap, HINTS)
+                } catch (_: ReaderException) {
+                } catch (_: IllegalArgumentException) {
+                } catch (_: ArrayIndexOutOfBoundsException) {
+                } finally {
+                    reader.reset()
+                }
+            }
+        }
+        return null
+    }
+
+    private fun luminance(bmp: Bitmap): RGBLuminanceSource {
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return RGBLuminanceSource(bmp.width, bmp.height, px)
+    }
+
+    /** Les images intégrées à la page (et aux formulaires qu'elle contient). */
+    private fun pageImages(res: PDResources?, depth: Int = 0, out: MutableList<PDImageXObject> = mutableListOf()): List<PDImageXObject> {
+        if (res == null || depth > 2) return out
+        for (name in res.xObjectNames) {
+            when (val xo = runCatching { res.getXObject(name) }.getOrNull()) {
+                is PDImageXObject -> out += xo
+                is PDFormXObject -> pageImages(xo.resources, depth + 1, out)
+                else -> {}
+            }
+        }
+        return out
+    }
+
+    private fun findEmbeddedCode(doc: PDDocument, pageIndex: Int, out: File): Pair<String, File>? {
+        val images = pageImages(doc.getPage(pageIndex).resources)
+            .filter { it.width in 40..2500 && it.height in 20..2500 }
+        for (wantQr in listOf(false, true)) {
+            for (img in images) {
+                val raw = runCatching { img.image }.getOrNull() ?: continue
+                // Image posée sur fond blanc (gère la transparence).
+                val flat = Bitmap.createBitmap(raw.width, raw.height, Bitmap.Config.ARGB_8888)
+                Canvas(flat).apply { drawColor(Color.WHITE); drawBitmap(raw, 0f, 0f, null) }
+                val src = luminance(flat)
+                val r = if (wantQr) tryReaders(src, listOf(QRCodeReader()))?.takeIf { isTicketQr(it) }
+                        else tryReaders(src, TICKET_READERS)
+                if (r != null) {
+                    saveSharp(flat, out)
+                    flat.recycle()
+                    return r.text.orEmpty() to out
+                }
+                flat.recycle()
+            }
+        }
+        return null
+    }
+
+    /** Agrandit l'image du code sans la flouter, avec une marge blanche. */
+    private fun saveSharp(code: Bitmap, out: File) {
+        val factor = max(1, (CODE_SIZE_PX / max(code.width, code.height)).toInt())
+        val w = code.width * factor
+        val h = code.height * factor
+        val m = (max(w, h) * 0.06f).toInt()
+        val big = Bitmap.createBitmap(w + 2 * m, h + 2 * m, Bitmap.Config.ARGB_8888)
+        Canvas(big).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(code, Rect(0, 0, code.width, code.height), Rect(m, m, m + w, m + h), Paint().apply { isFilterBitmap = false; isAntiAlias = false })
+        }
+        out.outputStream().use { big.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        big.recycle()
+    }
+
+    /**
+     * Cherche le code dans la page rendue en image, puis le redessine en haute définition.
+     * Le détecteur Aztec de ZXing part du centre de l'image : on fait donc glisser une
+     * fenêtre sur la page pour qu'un code finisse au centre de l'une d'elles.
+     */
     private fun findAndCropCode(page: PdfRenderer.Page, out: File): Pair<String, File>? {
         val w = (page.width * SCAN_SCALE).toInt()
         val h = (page.height * SCAN_SCALE).toInt()
         val scan = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         scan.eraseColor(Color.WHITE)
         page.render(scan, null, Matrix().apply { setScale(SCAN_SCALE, SCAN_SCALE) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        val pixels = IntArray(w * h)
-        scan.getPixels(pixels, 0, w, 0, 0, w, h)
+        val source = luminance(scan)
         scan.recycle()
-        val source = RGBLuminanceSource(w, h, pixels)
 
-        val result = decode(source) ?: return null
+        val found = slidingSearch(source, w, h)
+            ?: tryReaders(source, TICKET_READERS)?.let { it to (0 to 0) }
+            ?: tryReaders(source, listOf(QRCodeReader()))?.takeIf { isTicketQr(it) }?.let { it to (0 to 0) }
+            ?: return null
+        val (result, offset) = found
         val pts = result.resultPoints?.filterNotNull().orEmpty()
         if (pts.isEmpty()) return null
 
-        var minX = pts.minOf { it.x }; var maxX = pts.maxOf { it.x }
-        var minY = pts.minOf { it.y }; var maxY = pts.maxOf { it.y }
+        var minX = pts.minOf { it.x } + offset.first; var maxX = pts.maxOf { it.x } + offset.first
+        var minY = pts.minOf { it.y } + offset.second; var maxY = pts.maxOf { it.y } + offset.second
         val size = max(maxX - minX, maxY - minY)
         // Les points d'un QR code sont les centres des carrés de repère : il faut plus de marge.
         val margin = size * if (result.barcodeFormat == BarcodeFormat.QR_CODE) 0.22f else 0.08f
@@ -214,18 +304,26 @@ object PdfImporter {
         return result.text.orEmpty() to out
     }
 
-    private fun decode(source: LuminanceSource): Result? {
-        val hints = mapOf(DecodeHintType.TRY_HARDER to true)
-        for (binarizer in listOf(HybridBinarizer(source), GlobalHistogramBinarizer(source))) {
-            val bitmap = BinaryBitmap(binarizer)
-            for ((reader, _) in READERS) {
-                try {
-                    return reader.decode(bitmap, hints)
-                } catch (_: ReaderException) {
-                } catch (_: IllegalArgumentException) {
-                } finally {
-                    reader.reset()
+    /** Code Aztec trouvé dans une fenêtre de la page, avec la position (x, y) de cette fenêtre. */
+    private fun slidingSearch(source: LuminanceSource, w: Int, h: Int): Pair<Result, Pair<Int, Int>>? {
+        val aztec = listOf<Reader>(AztecReader())
+        for (frac in listOf(0.30f, 0.45f, 0.22f)) {
+            val win = (w * frac).toInt()
+            val step = max(8, win / 6)
+            var y = 0
+            while (true) {
+                var x = 0
+                while (true) {
+                    val cw = min(win, w - x)
+                    val ch = min(win, h - y)
+                    if (cw > 40 && ch > 40) {
+                        tryReaders(source.crop(x, y, cw, ch), aztec)?.let { return it to (x to y) }
+                    }
+                    if (x + win >= w) break
+                    x += step
                 }
+                if (y + win >= h) break
+                y += step
             }
         }
         return null
