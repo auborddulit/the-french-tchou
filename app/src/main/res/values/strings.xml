@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_label">Tchou</string>
+    <string name="app_name_full">The French Tchou</string>
+    <string name="import_label">Importer dans Tchou</string>
+</resources>

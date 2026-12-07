@@ -1,0 +1,92 @@
+name: Compiler l'APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compiler et tester
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease 2>&1 | tee build.log
+
+      - name: Préparer l'APK
+        if: success()
+        id: apk
+        shell: bash
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          SHORT=$(git rev-parse --short HEAD)
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/the-french-tchou-${VERSION}-${SHORT}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
+
+      - name: Publier la dernière version
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release delete derniere-version --yes --cleanup-tag || true
+          gh release create derniere-version out/*.apk \
+            --title "The French Tchou ${{ steps.apk.outputs.version }} (${{ steps.apk.outputs.short }})" \
+            --notes "APK compilé automatiquement depuis le commit ${{ github.sha }}. Télécharge le fichier .apk ci-dessous et ouvre-le sur ton téléphone pour l'installer." \
+            --prerelease \
+            --target "${{ github.sha }}"
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: apk
+          path: out/*.apk
+
+      - name: Publier l'état de la compilation (branche ci-status)
+        if: always()
+        shell: bash
+        run: |
+          RESULT="${{ steps.build.outcome }}"
+          mkdir -p /tmp/status
+          {
+            echo "resultat: ${RESULT}"
+            echo "commit: ${GITHUB_SHA}"
+            echo "date: $(date -u +%FT%TZ)"
+            echo
+            echo "== erreurs =="
+            grep -E "^e: |error:|FAILED|What went wrong|Could not|> Task .*FAILED|Exception" build.log | head -150 || true
+            echo
+            echo "== fin du journal =="
+            tail -n 250 build.log || true
+          } > /tmp/status/status.txt
+          cp build.log /tmp/status/build.log 2>/dev/null || true
+          cd /tmp/status
+          git init -q
+          git checkout -q -b ci-status
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Compilation ${GITHUB_SHA::7} : ${RESULT}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-status

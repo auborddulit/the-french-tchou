@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Billet au trait (style Arcticons), grille 108 x 108 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-10">
+        <path
+            android:pathData="M29,37 H79 A5,5 0 0 1 84,42 V48 A6,6 0 0 0 84,60 V66 A5,5 0 0 1 79,71 H29 A5,5 0 0 1 24,66 V60 A6,6 0 0 0 24,48 V42 A5,5 0 0 1 29,37 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M65,42 V44.5 M65,49 V51.5 M65,56 V58.5 M65,63 V66"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M34,47 H54 M44,47 V62"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M71.5,49.5 H77 A1.5,1.5 0 0 1 78.5,51 V56.5 A1.5,1.5 0 0 1 77,58 H71.5 A1.5,1.5 0 0 1 70,56.5 V51 A1.5,1.5 0 0 1 71.5,49.5 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

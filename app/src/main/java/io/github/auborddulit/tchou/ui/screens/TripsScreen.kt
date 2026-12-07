@@ -1,0 +1,233 @@
+package io.github.auborddulit.tchou.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Train
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.data.pretty
+import io.github.auborddulit.tchou.pdf.TicketParser
+import io.github.auborddulit.tchou.ui.Pill
+import io.github.auborddulit.tchou.ui.PrimaryButton
+import io.github.auborddulit.tchou.ui.Segmented
+import io.github.auborddulit.tchou.ui.TCard
+import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private sealed interface TripRow {
+    data class Day(val title: String, val subtitle: String) : TripRow
+    data class Connection(val station: String, val wait: Duration) : TripRow
+    data class Item(val ticket: Ticket) : TripRow
+}
+
+private val FR = Locale.FRENCH
+private val DAY_FMT = DateTimeFormatter.ofPattern("EEEE d MMMM", FR)
+private val DAY_FMT_YEAR = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", FR)
+
+fun dayLabel(d: LocalDate?, today: LocalDate = LocalDate.now(Ticket.ZONE)): Pair<String, String> {
+    if (d == null) return "Date inconnue" to ""
+    val full = d.format(if (d.year == today.year) DAY_FMT else DAY_FMT_YEAR)
+    return when (d) {
+        today -> "Aujourd'hui" to full
+        today.plusDays(1) -> "Demain" to full
+        today.minusDays(1) -> "Hier" to full
+        else -> full.replaceFirstChar { it.titlecase(FR) } to ""
+    }
+}
+
+private fun sameStation(a: String, b: String): Boolean {
+    fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
+    return a.isNotBlank() && n(a) == n(b)
+}
+
+private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
+    val sorted = list.sortedWith(compareBy<Ticket>({ it.departure ?: java.time.LocalDateTime.MAX }, { it.createdAt }))
+        .let { if (past) it.reversed() else it }
+    val rows = mutableListOf<TripRow>()
+    sorted.groupBy { it.localDate }.forEach { (day, tickets) ->
+        val (t, s) = dayLabel(day)
+        rows += TripRow.Day(t, s)
+        val ordered = tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))
+        ordered.forEachIndexed { i, ticket ->
+            val prev = ordered.getOrNull(i - 1)
+            if (prev != null && sameStation(prev.to, ticket.from)) {
+                val a = prev.arrival
+                val d = ticket.departure
+                if (a != null && d != null) {
+                    val wait = Duration.between(a, d)
+                    if (!wait.isNegative && wait.toHours() < 8) rows += TripRow.Connection(ticket.from, wait)
+                }
+            }
+            rows += TripRow.Item(ticket)
+        }
+    }
+    return rows
+}
+
+@Composable
+fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val tickets by ctx.app.tickets.tickets.collectAsStateWithLifecycle()
+    var showPast by rememberSaveable { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            ctx.app.importSession.start(uri)
+            onImport()
+        }
+    }
+
+    val upcoming = remember(tickets) { tickets.filterNot { it.isPast() } }
+    val past = remember(tickets) { tickets.filter { it.isPast() } }
+    val rows = remember(tickets, showPast) { buildRows(if (showPast) past else upcoming, showPast) }
+
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Tchou", style = MaterialTheme.typography.headlineLarge, color = c.text, modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = onSettings,
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
+            ) { Icon(Icons.Outlined.Settings, contentDescription = "Réglages", tint = c.text) }
+        }
+
+        Segmented(
+            options = listOf(false to "À venir · ${upcoming.size}", true to "Passés"),
+            selected = showPast, onSelect = { showPast = it },
+        )
+
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            if (rows.isEmpty()) item {
+                Text(
+                    if (showPast) "Aucun voyage passé." else "Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton ci-dessous ou en le partageant vers Tchou.",
+                    color = c.muted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
+                )
+            }
+            items(rows) { row ->
+                when (row) {
+                    is TripRow.Day -> Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(row.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text, modifier = Modifier.weight(1f))
+                        if (row.subtitle.isNotEmpty()) Text(row.subtitle, fontSize = 14.sp, color = c.muted)
+                    }
+                    is TripRow.Connection -> Row(
+                        Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.muted)
+                        Text(
+                            "Correspondance à ${row.station} · ${row.wait.pretty()}",
+                            fontSize = 13.sp, color = c.muted,
+                        )
+                    }
+                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.ticket) { onOpen(row.ticket.id) } }
+                }
+            }
+        }
+
+        PrimaryButton("Importer un billet PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icon = Icons.Filled.Add)
+        Text(
+            "Ou partage le PDF depuis ton appli mail vers Tchou.",
+            fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+        )
+    }
+}
+
+@Composable
+fun TripCard(t: Ticket, onClick: () -> Unit) {
+    val c = LocalTchou.current
+    TCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pill(t.title, icon = Icons.Outlined.Train)
+            Spacer(Modifier.weight(1f))
+            t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.muted) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            StopLine(Ticket.formatTime(t.depTime), t.from.ifBlank { "Départ" }, filled = false)
+            StopLine(Ticket.formatTime(t.arrTime), t.to.ifBlank { "Arrivée" }, filled = true)
+        }
+        val details = buildList {
+            if (t.coach.isNotBlank()) add("Voiture ${t.coach}")
+            if (t.seat.isNotBlank()) add("Place ${t.seat}")
+            if (t.coach.isBlank() && t.seat.isBlank() && t.travelClass.isNotBlank()) add("Classe ${t.travelClass}")
+        }.joinToString(" · ")
+        if (details.isNotEmpty() || t.reference.isNotBlank()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (details.isNotEmpty()) Text(details, fontSize = 13.sp, color = c.muted)
+                if (t.reference.isNotBlank()) Row {
+                    Text("Réf. ", fontSize = 13.sp, color = c.muted)
+                    Text(t.reference, fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopLine(time: String, station: String, filled: Boolean) {
+    val c = LocalTchou.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(time, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text, modifier = Modifier.width(62.dp))
+        io.github.auborddulit.tchou.ui.Dot(10.dp, filled)
+        Spacer(Modifier.width(12.dp))
+        Text(station, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.text, lineHeight = 20.sp)
+    }
+}

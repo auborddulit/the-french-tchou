@@ -1,0 +1,181 @@
+package io.github.auborddulit.tchou.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.auborddulit.tchou.ui.theme.LocalTchou
+
+@Composable
+fun TopBar(title: String, onBack: (() -> Unit)?, backLabel: String = "Retour", actions: @Composable RowScope.() -> Unit = {}) {
+    val c = LocalTchou.current
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.padding(start = 0.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel, tint = c.text)
+            }
+        }
+        Text(
+            title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = c.text,
+            modifier = Modifier.weight(1f).padding(start = if (onBack == null) 4.dp else 0.dp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        actions()
+    }
+}
+
+/** Carte blanche (ou gris foncé) à bord fin, comme dans la maquette. */
+@Composable
+fun TCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    padding: Dp = 16.dp,
+    radius: Dp = 18.dp,
+    borderWidth: Dp = 1.dp,
+    accentBorder: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalTchou.current
+    val shape = RoundedCornerShape(radius)
+    Column(
+        modifier
+            .clip(shape)
+            .background(c.surface)
+            .border(BorderStroke(if (accentBorder) 2.dp else borderWidth, if (accentBorder) c.accent else c.border), shape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun Pill(text: String, soft: Boolean = true, icon: ImageVector? = null) {
+    val c = LocalTchou.current
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(if (soft) c.accentSoft else c.bg).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(15.dp), tint = if (soft) c.accentText else c.muted)
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (soft) c.accentText else c.muted)
+    }
+}
+
+/** Sélecteur à segments (À venir / Passés, Système / Clair / Sombre…). */
+@Composable
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, onCard: Boolean = true) {
+    val c = LocalTchou.current
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (onCard) c.surface else c.bg)
+            .border(1.dp, if (onCard) c.border else c.bg, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (value, label) ->
+            val sel = value == selected
+            Box(
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (sel) c.onAccent else c.muted)
+            }
+        }
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
+    val c = LocalTchou.current
+    Button(
+        onClick = onClick, enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(56.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val c = LocalTchou.current
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, c.border),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = c.surface, contentColor = c.text),
+    ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun SectionLabel(text: String) {
+    val c = LocalTchou.current
+    Text(
+        text.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, color = c.muted,
+        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+    )
+}
+
+@Composable
+fun InfoCell(label: String, value: String, modifier: Modifier = Modifier) {
+    val c = LocalTchou.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, fontSize = 12.sp, color = c.muted)
+        Text(value.ifBlank { "—" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+    }
+}
+
+@Composable
+fun Dot(size: Dp, filled: Boolean) {
+    val c = LocalTchou.current
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(if (filled) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+            .border(2.dp, c.accent, CircleShape)
+    )
+}

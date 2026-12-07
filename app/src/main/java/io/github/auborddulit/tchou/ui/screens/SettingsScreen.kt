@@ -1,0 +1,187 @@
+package io.github.auborddulit.tchou.ui.screens
+
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.BuildConfig
+import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.Accent
+import io.github.auborddulit.tchou.data.ThemeMode
+import io.github.auborddulit.tchou.ui.SectionLabel
+import io.github.auborddulit.tchou.ui.Segmented
+import io.github.auborddulit.tchou.ui.TCard
+import io.github.auborddulit.tchou.ui.TopBar
+import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.tchou.ui.theme.accentSwatch
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.settings
+    val s by repo.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { ctx.app.tickets.exportTo(it) } ?: error("flux")
+            }.isSuccess
+            Toast.makeText(ctx, if (ok) "Sauvegarde enregistrée." else "La sauvegarde a échoué.", Toast.LENGTH_LONG).show()
+        }
+    }
+    val restorer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val n = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use { ctx.app.tickets.importFrom(it) } ?: 0
+            }.getOrNull()
+            Toast.makeText(
+                ctx,
+                if (n == null) "Ce fichier n'est pas une sauvegarde Tchou." else "$n billet(s) restauré(s).",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        TopBar("Réglages", onBack = onBack, backLabel = "Retour à mes voyages")
+
+        SectionLabel("Apparence")
+        TCard(padding = 14.dp) {
+            Text("Thème", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Segmented(
+                options = ThemeMode.entries.map { it to it.label },
+                selected = s.theme, onSelect = { m -> repo.update { it.copy(theme = m) } }, onCard = false,
+            )
+            Text("« Système » suit le mode clair ou sombre du téléphone.", fontSize = 12.sp, color = c.muted)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Text("Couleur d'accent", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Accent.entries.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    row.forEach { a -> Swatch(a, selected = a == s.accent) { repo.update { it.copy(accent = a) } } }
+                }
+            }
+            val hint = if (s.accent == Accent.SYSTEM) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "couleur du thème Android" else "sarcelle (pas de couleur système sur ce téléphone)"
+            } else "palette Tchou"
+            Text("${s.accent.label} · $hint", fontSize = 12.sp, color = c.muted)
+        }
+
+        SectionLabel("Au contrôle")
+        TCard(padding = 0.dp) {
+            ToggleRow("Luminosité au maximum", s.maxBrightness) { v -> repo.update { it.copy(maxBrightness = v) } }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            ToggleRow("Garder l'écran allumé", s.keepScreenOn) { v -> repo.update { it.copy(keepScreenOn = v) } }
+        }
+
+        SectionLabel("Mes données")
+        TCard(padding = 0.dp) {
+            LinkRow("Exporter une sauvegarde") { exporter.launch("tchou-sauvegarde-${LocalDate.now()}.zip") }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            LinkRow("Restaurer une sauvegarde") { restorer.launch(arrayOf("application/zip", "application/octet-stream")) }
+        }
+
+        Text(
+            "The French Tchou ${BuildConfig.VERSION_NAME} · logiciel libre (GPL-3.0)\nSans Google, sans compte, sans réseau",
+            fontSize = 12.sp, lineHeight = 18.sp, color = c.muted, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+        )
+    }
+}
+
+@Composable
+private fun Swatch(a: Accent, selected: Boolean, onClick: () -> Unit) {
+    val c = LocalTchou.current
+    val color = accentSwatch(a, c.dark)
+    Box(
+        Modifier.size(48.dp).clip(CircleShape)
+            .semantics { contentDescription = a.label; this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .border(2.dp, if (selected) c.text else Color.Transparent, CircleShape).padding(4.dp)
+                .clip(CircleShape).background(color),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (a == Accent.SYSTEM) Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (c.dark) Color(0xFF06201D) else Color.White)
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = LocalTchou.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Switch) { onChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
+        )
+    }
+}
+
+@Composable
+private fun LinkRow(label: String, onClick: () -> Unit) {
+    val c = LocalTchou.current
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
+    }
+}

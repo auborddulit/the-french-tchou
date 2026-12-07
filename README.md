@@ -1,0 +1,45 @@
+# The French Tchou
+
+Tchou est une petite appli Android libre pour garder ses billets de train SNCF (OUIGO, TGV INOUI, TER, Intercités) sur son téléphone, **sans Google, sans compte et sans réseau**.
+
+On importe le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, horaires, voiture, place, référence) et découpe le code Aztec pour l'afficher en grand au contrôle.
+
+## Fonctions (v0.1)
+
+- Import d'un billet PDF : bouton « Importer » ou « Partager → Tchou » depuis l'appli mail.
+- Lecture automatique des infos, toutes modifiables avant l'enregistrement.
+- Liste des voyages à venir et passés, avec les correspondances.
+- Code du billet en plein écran, luminosité au maximum et écran maintenu allumé.
+- Ajout au calendrier.
+- Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
+- Sauvegarde et restauration de tous les billets dans un fichier ZIP.
+
+Prévu pour la suite : liste des arrêts du train, retards en temps réel, tableaux des départs et arrivées des gares, gares favorites (avec les horaires publics de la SNCF).
+
+## Installer
+
+Télécharge le fichier `.apk` de la [dernière version](../../releases/tag/derniere-version) depuis ton téléphone et ouvre-le. Android te demandera d'autoriser l'installation depuis ton navigateur ou ton gestionnaire de fichiers.
+
+Chaque modification du code compile automatiquement un nouvel APK (voir l'onglet *Actions*), qui remplace la dernière version.
+
+## Vie privée
+
+Tchou ne demande aucune permission réseau. Les billets restent dans le stockage privé de l'appli, sur le téléphone.
+
+## Signature
+
+Les APK publiés ici sont signés avec une **clé de développement publique** (`keystore/dev.keystore`), pour que chaque nouvelle version puisse mettre à jour la précédente. Pour signer avec une clé privée, ajoute dans les secrets du dépôt un keystore et indique son chemin et ses mots de passe dans les variables `TCHOU_KEYSTORE_FILE`, `TCHOU_KEYSTORE_PASSWORD`, `TCHOU_KEY_ALIAS` et `TCHOU_KEY_PASSWORD`.
+
+## Compiler soi-même
+
+```
+./gradlew assembleRelease
+```
+
+Il faut un JDK 17 et le SDK Android (API 35).
+
+## Licence
+
+GPL-3.0 ou ultérieure, voir [LICENSE](LICENSE).
+
+Bibliothèques utilisées : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) et [ZXing](https://github.com/zxing/zxing) (Apache 2.0), AndroidX et Jetpack Compose (Apache 2.0).

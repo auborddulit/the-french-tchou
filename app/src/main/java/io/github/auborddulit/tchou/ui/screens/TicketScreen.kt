@@ -1,0 +1,248 @@
+package io.github.auborddulit.tchou.ui.screens
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.provider.CalendarContract
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.data.pretty
+import io.github.auborddulit.tchou.ui.InfoCell
+import io.github.auborddulit.tchou.ui.Pill
+import io.github.auborddulit.tchou.ui.SecondaryButton
+import io.github.auborddulit.tchou.ui.TCard
+import io.github.auborddulit.tchou.ui.TopBar
+import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import kotlinx.coroutines.launch
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH)
+
+@Composable
+fun TicketScreen(id: String, onBack: () -> Unit, onControl: () -> Unit, onEdit: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.tickets
+    val tickets by repo.tickets.collectAsStateWithLifecycle()
+    val t = tickets.firstOrNull { it.id == id }
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    if (t == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+
+    val codeBitmap = remember(t.id, t.barcodeImage) {
+        repo.barcodeFile(t)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        TopBar("Billet", onBack = onBack, backLabel = "Retour à mes voyages") {
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options", tint = c.text) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
+                }
+            }
+        }
+
+        TCard(padding = 18.dp, radius = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill(t.title)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    t.localDate?.format(LONG_DATE)?.replaceFirstChar { it.titlecase(Locale.FRENCH) } ?: "",
+                    fontSize = 13.sp, color = c.muted,
+                )
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(Ticket.formatTime(t.depTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.text)
+                    Text(t.from, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
+                }
+                Column(
+                    Modifier.padding(top = 12.dp, start = 6.dp, end = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.muted)
+                    t.duration?.let { Text(it.pretty(), fontSize = 12.sp, color = c.muted) }
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(Ticket.formatTime(t.arrTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.text)
+                    Text(t.to, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, textAlign = TextAlign.End)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            val cells = buildList {
+                if (t.coach.isNotBlank()) add("Voiture" to t.coach)
+                if (t.seat.isNotBlank()) add("Place" to t.seat)
+                if (t.travelClass.isNotBlank()) add("Classe" to t.travelClass)
+                if (t.passenger.isNotBlank()) add("Passager" to t.passenger)
+                if (t.reference.isNotBlank()) add("Référence" to t.reference)
+                if (t.price.isNotBlank()) add("Prix" to t.price)
+            }
+            cells.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { (l, v) -> InfoCell(l, v, Modifier.weight(1f)) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        TCard(onClick = onControl, padding = 14.dp, radius = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(Color.White).padding(6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (codeBitmap != null) Image(codeBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
+                    else Icon(Icons.Outlined.QrCode2, null, tint = Color(0xFF8A9397), modifier = Modifier.size(40.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Afficher pour le contrôle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                    Text(
+                        if (codeBitmap != null) "Code en plein écran, luminosité au maximum" else "Aucun code trouvé dans le PDF",
+                        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+                    )
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        SecondaryButton("Ajouter au calendrier", onClick = { addToCalendar(ctx, t) }, icon = Icons.Outlined.CalendarMonth)
+        if (repo.pdfFile(t) != null) {
+            TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.accentText)
+                Spacer(Modifier.size(8.dp))
+                Text("Ouvrir le PDF d'origine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.muted)
+            Spacer(Modifier.size(8.dp))
+            Text("Enregistré sur le téléphone · disponible hors ligne", fontSize = 13.sp, color = c.muted)
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Supprimer ce billet ?") },
+            text = { Text("Le billet et son PDF seront effacés du téléphone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch { repo.delete(t.id); onBack() }
+                }) { Text("Supprimer") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+        )
+    }
+}
+
+private fun addToCalendar(ctx: Context, t: Ticket) {
+    val start = t.departure?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
+    val end = t.arrival?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
+    val description = buildList {
+        if (t.coach.isNotBlank()) add("Voiture ${t.coach}")
+        if (t.seat.isNotBlank()) add("Place ${t.seat}")
+        if (t.travelClass.isNotBlank()) add("Classe ${t.travelClass}")
+        if (t.reference.isNotBlank()) add("Réf. ${t.reference}")
+    }.joinToString(" · ")
+    val intent = Intent(Intent.ACTION_INSERT).apply {
+        data = CalendarContract.Events.CONTENT_URI
+        putExtra(CalendarContract.Events.TITLE, "Train ${t.title} · ${t.from} → ${t.to}")
+        if (t.from.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, "Gare de ${t.from}")
+        putExtra(CalendarContract.Events.DESCRIPTION, description)
+        if (start != null) putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+        if (end != null) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+        putExtra(CalendarContract.Events.EVENT_TIMEZONE, Ticket.ZONE.id)
+    }
+    try {
+        ctx.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(ctx, "Aucune appli de calendrier trouvée.", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun openPdf(ctx: Context, t: Ticket) {
+    val file = ctx.app.tickets.pdfFile(t) ?: return
+    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/pdf")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        ctx.startActivity(Intent.createChooser(intent, "Ouvrir le billet avec…"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(ctx, "Aucune appli pour lire les PDF.", Toast.LENGTH_LONG).show()
+    }
+}
