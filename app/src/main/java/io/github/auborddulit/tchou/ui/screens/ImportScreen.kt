@@ -1,6 +1,8 @@
 package io.github.auborddulit.tchou.ui.screens
 
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Color
@@ -32,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.ui.FormatReport
 import io.github.auborddulit.tchou.ui.ImportState
 import io.github.auborddulit.tchou.ui.PrimaryButton
 import io.github.auborddulit.tchou.ui.SecondaryButton
@@ -162,6 +166,18 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                                     .joinToString(" · "),
                                 fontSize = 13.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                    }
+                    if (draft.parsed.departureTime.isEmpty()) Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(FormatReport.ADVICE, fontSize = 13.sp, color = c.muted, lineHeight = 18.sp)
+                        TextButton(onClick = {
+                            // Pas de navigateur installé : on ne fait rien plutôt que de planter.
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FormatReport.URL))) }
+                        }) {
+                            Text(FormatReport.LINK_LABEL, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
                         }
                     }
                     val preview = remember(draft.barcodePng) {
