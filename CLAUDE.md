@@ -8,6 +8,15 @@ La consigne est en général « Traite le ticket n° N ». Pour cela :
 4. **Si l'appli change**, augmenter `versionCode` et `versionName` dans `app/build.gradle.kts`.
 5. **Surveiller la vérification de la PR** (« Vérifier la pull request ») jusqu'au vert ; corriger si elle échoue.
 
+## Questions et réponses dans le ticket
+
+Les questions se posent et se tranchent dans le ticket lui-même, pour que la décision reste écrite au même endroit que le besoin.
+
+- **Avant de modifier quoi que ce soit**, si le ticket laisse une question ouverte, la poser en **commentaire du ticket** : ce qui est déjà couvert, ce qui manque, la proposition, puis des questions numérotées, chacune avec ses choix possibles et le choix recommandé. Ne rien modifier en attendant.
+- Les réponses sont données en commentaire du ticket, sous le titre « Réponses du pilotage ».
+- Tu n'es pas prévenu d'un nouveau commentaire : relis le ticket et ses commentaires quand on te dit que les réponses y sont, et avant d'ouvrir la pull request.
+- Une réponse qui change le besoin est reportée dans la description du ticket.
+
 ## À respecter
 
 - **Aucun vrai billet dans le dépôt** : ni PDF, ni capture, ni vrai nom, référence ou code. Données fictives dans les tests.
