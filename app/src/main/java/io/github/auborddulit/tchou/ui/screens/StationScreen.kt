@@ -61,7 +61,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
-private val UPDATED = DateTimeFormatter.ofPattern("HH'h'mm")
 
 /**
  * Tableau des départs et arrivées d'une gare (open data ou API SNCF, selon la gare et les réglages).
@@ -94,7 +93,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
         error = null
         try {
             rows = ctx.app.trains.board(stationId, stationName, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count)
-            updatedAt = LocalDateTime.now()
+            updatedAt = LocalDateTime.now(Ticket.ZONE)
         } catch (e: Exception) {
             error = when (e) {
                 is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
@@ -130,8 +129,8 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
             Text(
                 when {
                     loading -> "Chargement…"
-                    updatedAt != null && openData -> "Horaires open data · retards mis à jour à ${updatedAt!!.format(UPDATED)}"
-                    updatedAt != null -> "En direct · mis à jour à ${updatedAt!!.format(UPDATED)}"
+                    updatedAt != null && openData -> "Horaires open data · retards mis à jour à ${updatedAt!!.format(HM)}"
+                    updatedAt != null -> "En direct · mis à jour à ${updatedAt!!.format(HM)}"
                     else -> if (openData) "Horaires open data" else "En direct"
                 },
                 fontSize = 12.sp, color = c.muted,

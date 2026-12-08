@@ -126,7 +126,7 @@ class TrainService(
             if (s.source != DataSource.OPEN_DATA || !s.autoUpdate) return@launch
             val st = _openDataStatus.value
             val old = st.importedAt?.let { Duration.between(it, Instant.now()).toDays() >= 7 } ?: true
-            val ending = st.validUntil?.isBefore(LocalDate.now().plusDays(30)) ?: true
+            val ending = st.validUntil?.isBefore(LocalDate.now(Ticket.ZONE).plusDays(30)) ?: true
             if (!(old || ending)) return@launch
             // Pas plus d'une fois par jour, même si les horaires publiés couvrent moins de 30 jours.
             if (st.importedAt?.let { Duration.between(it, Instant.now()).toHours() < 24 } == true) return@launch
@@ -182,7 +182,7 @@ class TrainService(
         if (t.trainNumber.isBlank()) return null
         val key = "${s.source}-${t.trainNumber}-$date"
         val cached = realtimeCache[key]
-        if (!force && cached != null && Duration.between(cached.fetchedAt, LocalDateTime.now()).toMinutes() < 2) return cached
+        if (!force && cached != null && Duration.between(cached.fetchedAt, LocalDateTime.now(Ticket.ZONE)).toMinutes() < 2) return cached
         val info = src.realtime(t.trainNumber, date, t.from, t.to, t.depTime) ?: return null
         realtimeCache[key] = info
         return info

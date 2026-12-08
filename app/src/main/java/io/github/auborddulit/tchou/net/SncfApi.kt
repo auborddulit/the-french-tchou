@@ -47,7 +47,7 @@ data class RealtimeInfo(
     val stops: List<StopUpdate>,
     /** false : la source n'a aucune information sur ce train (ni retard, ni « à l'heure »). */
     val known: Boolean = true,
-    val fetchedAt: LocalDateTime = LocalDateTime.now(),
+    val fetchedAt: LocalDateTime = LocalDateTime.now(io.github.auborddulit.tchou.data.Ticket.ZONE),
 ) {
     fun updateFor(station: String): StopUpdate? = stops.firstOrNull { sameStation(it.name, station) }
 }

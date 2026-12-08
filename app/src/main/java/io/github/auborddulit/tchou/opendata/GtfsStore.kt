@@ -43,6 +43,11 @@ class GtfsStore(private val context: Context) {
         const val GTFS_URL = "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip"
         private const val DB_NAME = "horaires-sncf.db"
         private val YMD = DateTimeFormatter.BASIC_ISO_DATE
+        private val PARIS = java.time.ZoneId.of("Europe/Paris")
+        private val NOT_ALNUM = Regex("""[^a-z0-9]+""")
+
+        /** Nom de gare pour la recherche : minuscules, sans accents, mots séparés par une espace. */
+        fun searchKey(name: String): String = TicketParser.fold(name).replace(NOT_ALNUM, " ").trim()
 
         /** « StopPoint:OCEOUIGO-87784009 » → « OUIGO » ; « StopArea:OCE87784009 » → code UIC. */
         fun modeFromStopId(stopId: String): String {
@@ -80,8 +85,6 @@ class GtfsStore(private val context: Context) {
         if (!dbFile.exists()) return null
         return runCatching { SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY) }.getOrNull()?.also { db = it }
     }
-
-    val isReady: Boolean get() = open() != null
 
     /** Date de publication et dernier jour couvert par les horaires importés. */
     fun info(): Pair<LocalDate, LocalDate>? = rw.read { infoLocked() }
@@ -206,8 +209,8 @@ class GtfsStore(private val context: Context) {
                 d.beginTransaction()
                 try {
                     // Version et validité
-                    var published = LocalDate.now().format(YMD)
-                    var until = LocalDate.now().plusMonths(1).format(YMD)
+                    var published = LocalDate.now(PARIS).format(YMD)
+                    var until = LocalDate.now(PARIS).plusMonths(1).format(YMD)
                     z.eachRow("feed_info.txt") { i, r ->
                         r.col(i, "feed_start_date").takeIf { it.isNotBlank() }?.let { published = it }
                         r.col(i, "feed_end_date").takeIf { it.isNotBlank() }?.let { until = it }
@@ -223,7 +226,7 @@ class GtfsStore(private val context: Context) {
                         val name = r.col(i, "stop_name")
                         stopIns.bindLong(1, uicOf(r.col(i, "stop_id")).toLongOrNull() ?: return@eachRow)
                         stopIns.bindString(2, name)
-                        stopIns.bindString(3, TicketParser.fold(name).replace(Regex("""[^a-z0-9]+"""), " ").trim())
+                        stopIns.bindString(3, searchKey(name))
                         stopIns.executeInsert()
                     }
 
@@ -342,16 +345,11 @@ class GtfsStore(private val context: Context) {
         return if (candidates == 1) fallback else null
     }
 
-    fun stationName(uic: String): String? = rw.read { stationNameLocked(uic) }
-
-    private fun stationNameLocked(uic: String): String? = open()?.rawQuery("SELECT name FROM stops WHERE uic = ?", arrayOf(uic))
-        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-
     fun searchStations(query: String, limit: Int = 8): List<Pair<String, String>> = rw.read { searchStationsLocked(query, limit) }
 
     private fun searchStationsLocked(query: String, limit: Int): List<Pair<String, String>> {
         val d = open() ?: return emptyList()
-        val q = TicketParser.fold(query).replace(Regex("""[^a-z0-9]+"""), " ").trim()
+        val q = searchKey(query)
         if (q.isEmpty()) return emptyList()
         return d.rawQuery(
             "SELECT uic, name FROM stops WHERE fold LIKE ? ORDER BY (fold LIKE ?) DESC, length(name) LIMIT ${limit.coerceIn(1, 50)}",

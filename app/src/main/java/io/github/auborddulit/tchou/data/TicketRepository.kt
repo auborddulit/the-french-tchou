@@ -83,11 +83,12 @@ class TicketRepository(context: Context) {
 
     fun get(id: String): Ticket? = _tickets.value.firstOrNull { it.id == id }
 
+    /** Dossier du billet, créé s'il le faut (pour y écrire). */
     fun dirOf(id: String): File = File(ticketsDir, id).apply { mkdirs() }
 
-    fun barcodeFile(t: Ticket): File? = t.barcodeImage?.let { File(dirOf(t.id), it) }?.takeIf { it.exists() }
+    fun barcodeFile(t: Ticket): File? = t.barcodeImage?.let { File(File(ticketsDir, t.id), it) }?.takeIf { it.exists() }
 
-    fun pdfFile(t: Ticket): File? = t.pdfFile?.let { File(dirOf(t.id), it) }?.takeIf { it.exists() }
+    fun pdfFile(t: Ticket): File? = t.pdfFile?.let { File(File(ticketsDir, t.id), it) }?.takeIf { it.exists() }
 
     suspend fun save(ticket: Ticket) = withContext(Dispatchers.IO) {
         lock.withLock { persist(_tickets.value.filterNot { it.id == ticket.id } + ticket) }

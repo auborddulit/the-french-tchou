@@ -230,7 +230,7 @@ private fun InfoBox(label: String, value: String, modifier: Modifier) {
 }
 
 private fun minutesAgo(at: LocalDateTime): String {
-    val m = Duration.between(at, LocalDateTime.now()).toMinutes()
+    val m = Duration.between(at, LocalDateTime.now(Ticket.ZONE)).toMinutes()
     return if (m < 1) "à l'instant" else "il y a $m min"
 }
 

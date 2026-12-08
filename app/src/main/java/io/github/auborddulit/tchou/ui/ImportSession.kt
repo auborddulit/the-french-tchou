@@ -109,10 +109,17 @@ class ImportSession(
         val s = _state.value
         // Les billets déjà validés restent enregistrés.
         _state.value = if (s is ImportState.Ready && s.savedIds.isNotEmpty()) ImportState.Done(s.savedIds) else ImportState.Idle
+        clearWorkDir()
     }
 
     fun acknowledge() {
         _state.value = ImportState.Idle
+        clearWorkDir()
+    }
+
+    /** Import terminé : les copies des PDF ne restent pas dans le cache (sauf si un enregistrement les lit encore). */
+    private fun clearWorkDir() {
+        if (!saving) runCatching { PdfImporter.workDir(context, clear = true) }
     }
 
     /** « Passer ce billet » : on ne l'enregistre pas. */

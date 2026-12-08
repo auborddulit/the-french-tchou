@@ -43,8 +43,6 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         fun looseSame(a: String, b: String): Boolean = looseSameStation(a, b)
     }
 
-    val ready: Boolean get() = store.isReady
-
     // ------------------------------------------------------------------ temps réel (gardé 2 minutes)
 
     private val rtLock = Mutex()
