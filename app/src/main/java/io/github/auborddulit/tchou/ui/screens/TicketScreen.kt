@@ -190,7 +190,13 @@ fun TicketScreen(
             }
             var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
             LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
-                if (ctx.app.trains.realtimeUseful(t)) realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull()
+                // Rechargé toutes les 2 minutes tant que l'écran est ouvert (la position avance entre deux).
+                var first = true
+                while (ctx.app.trains.realtimeUseful(t)) {
+                    realtime = runCatching { ctx.app.trains.realtime(t, force = !first) }.getOrNull() ?: realtime
+                    first = false
+                    kotlinx.coroutines.delay(120_000)
+                }
             }
             val stops = t.stops
             if (!stops.isNullOrEmpty()) {

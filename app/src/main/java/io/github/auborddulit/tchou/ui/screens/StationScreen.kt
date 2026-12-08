@@ -195,7 +195,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
 @Composable
 private fun BoardLine(r: BoardRow, mine: Boolean) {
     val c = LocalTchou.current
-    val warn = if (c.dark) Color(0xFFFFB68A) else Color(0xFFB4530F)
+    val warn = c.late
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(c.surface)

@@ -27,7 +27,21 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import io.github.auborddulit.tchou.data.TrainPosition
+import io.github.auborddulit.tchou.data.TrainTimeline
+import io.github.auborddulit.tchou.data.trainTimeline
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,24 +70,26 @@ import java.time.LocalTime
 private enum class Kind { ORIGIN, BOARD, RIDE, ALIGHT, TERMINUS }
 
 private sealed interface StopItem {
-    data class Stop(val stop: TrainStop, val kind: Kind) : StopItem
-    data class Gap(val count: Int) : StopItem
+    /** [index] : position de l'arrêt dans la liste complète des arrêts du train. */
+    data class Stop(val stop: TrainStop, val kind: Kind, val index: Int) : StopItem
+    /** Arrêts repliés, de [from] à [to] inclus. */
+    data class Gap(val count: Int, val from: Int, val to: Int) : StopItem
 }
 
 /** Le trajet du voyageur en entier, plus l'origine et le terminus du train ; les autres arrêts sont résumés. */
 private fun buildItems(t: Ticket, stops: List<TrainStop>): List<StopItem> {
     val i = stops.indexOfFirst { sameStation(it.name, t.from) }
     val j = stops.indexOfLast { sameStation(it.name, t.to) }
-    if (i < 0 || j <= i) return stops.map { StopItem.Stop(it, Kind.RIDE) }
+    if (i < 0 || j <= i) return stops.mapIndexed { k, s -> StopItem.Stop(s, Kind.RIDE, k) }
     val out = mutableListOf<StopItem>()
     if (i > 0) {
-        out += StopItem.Stop(stops[0], Kind.ORIGIN)
-        if (i > 1) out += StopItem.Gap(i - 1)
+        out += StopItem.Stop(stops[0], Kind.ORIGIN, 0)
+        if (i > 1) out += StopItem.Gap(i - 1, 1, i - 1)
     }
-    for (k in i..j) out += StopItem.Stop(stops[k], if (k == i) Kind.BOARD else if (k == j) Kind.ALIGHT else Kind.RIDE)
+    for (k in i..j) out += StopItem.Stop(stops[k], if (k == i) Kind.BOARD else if (k == j) Kind.ALIGHT else Kind.RIDE, k)
     if (j < stops.lastIndex) {
-        if (j < stops.lastIndex - 1) out += StopItem.Gap(stops.lastIndex - j - 1)
-        out += StopItem.Stop(stops.last(), Kind.TERMINUS)
+        if (j < stops.lastIndex - 1) out += StopItem.Gap(stops.lastIndex - j - 1, j + 1, stops.lastIndex - 1)
+        out += StopItem.Stop(stops.last(), Kind.TERMINUS, stops.lastIndex)
     }
     return out
 }
@@ -90,6 +106,30 @@ fun StopsSection(
     val c = LocalTchou.current
     var open by rememberSaveable(t.id) { mutableStateOf(true) }
     val items = buildItems(t, stops)
+
+    // Position estimée du train, recalculée toutes les 30 secondes (sans réseau).
+    var now by remember { mutableStateOf(LocalDateTime.now(Ticket.ZONE)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now(Ticket.ZONE)
+            delay(30_000)
+        }
+    }
+    val timeline = remember(t, stops, realtime) { trainTimeline(t, stops, realtime) }
+    val position = timeline?.positionAt(now)
+    // Élément affiché (arrêt ou arrêts repliés) qui contient un arrêt donné.
+    fun shownAt(k: Int): Int = items.indexOfFirst {
+        (it is StopItem.Stop && it.index == k) || (it is StopItem.Gap && k in it.from..it.to)
+    }
+    val trainGap: Int? = when (position) {
+        is TrainPosition.AtStop -> shownAt(position.index).takeIf { items.getOrNull(it) is StopItem.Gap }
+        is TrainPosition.Between -> listOf(shownAt(position.from), shownAt(position.to)).firstOrNull { items.getOrNull(it) is StopItem.Gap }
+        null -> null
+    }
+    // Haut et hauteur (px) de chaque ligne affichée, pour placer l'icône du train.
+    val rowBounds = remember(items) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val density = LocalDensity.current
+
     val rideCount = items.count { it is StopItem.Stop && it.kind in setOf(Kind.BOARD, Kind.RIDE, Kind.ALIGHT) }
 
     TCard(padding = 0.dp, radius = 20.dp) {
@@ -118,15 +158,55 @@ fun StopsSection(
                 InfoBox("Destination finale", stops.last().name, Modifier.weight(1f))
             }
             if (realtime != null) RealtimeLine(t, realtime)
+            if (position != null && timeline != null) PositionLine(t, stops, timeline, position, now)
             Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.muted)
-            Column {
-                items.forEachIndexed { index, item ->
-                    val prev = items.getOrNull(index - 1)
-                    val next = items.getOrNull(index + 1)
-                    when (item) {
-                        is StopItem.Gap -> GapRow(item.count)
-                        is StopItem.Stop -> StopRow(item, prev, next, realtime, onStation)
+            Box {
+                Column {
+                    items.forEachIndexed { index, item ->
+                        val prev = items.getOrNull(index - 1)
+                        val next = items.getOrNull(index + 1)
+                        val measure = Modifier.onGloballyPositioned {
+                            rowBounds[index] = it.positionInParent().y to it.size.height.toFloat()
+                        }
+                        when (item) {
+                            is StopItem.Gap -> GapRow(
+                                item.count,
+                                if (trainGap == index && position != null) trainWhere(position, stops) else null,
+                                measure,
+                            )
+                            is StopItem.Stop -> StopRow(item, prev, next, realtime, onStation, measure)
+                        }
                     }
+                }
+                // Icône du train : sur la gare où il est à quai, entre deux gares sans les cacher,
+                // ou sur la ligne pointillée quand il est dans les arrêts repliés.
+                val y: Float? = with(density) {
+                    fun dotY(i: Int): Float? {
+                        val (top, _) = rowBounds[i] ?: return null
+                        val st = items[i] as? StopItem.Stop ?: return null
+                        val mine = st.kind == Kind.BOARD || st.kind == Kind.ALIGHT
+                        return top + (16.dp + (if (mine) 7.dp else 5.dp)).toPx()
+                    }
+                    when {
+                        position == null -> null
+                        trainGap != null -> rowBounds[trainGap]?.let { (top, h) -> top + h / 2 }
+                        position is TrainPosition.AtStop -> dotY(shownAt(position.index))
+                        position is TrainPosition.Between -> {
+                            val a = dotY(shownAt(position.from))
+                            val b = dotY(shownAt(position.to))
+                            if (a == null || b == null) null else {
+                                val pad = 16.dp.toPx()
+                                if (b - a > 2 * pad) a + pad + position.fraction * (b - a - 2 * pad) else (a + b) / 2
+                            }
+                        }
+                        else -> null
+                    }
+                }
+                if (y != null) {
+                    val half = with(density) { 8.dp.toPx() }
+                    TrainMarker(
+                        Modifier.offset { IntOffset((52.dp + 10.dp + 9.dp).roundToPx() - half.toInt(), (y - half).toInt()) }
+                    )
                 }
             }
         }
@@ -150,7 +230,7 @@ private fun minutesAgo(at: LocalDateTime): String {
 @Composable
 private fun RealtimeLine(t: Ticket, rt: RealtimeInfo) {
     val c = LocalTchou.current
-    val warn = if (c.dark) Color(0xFFFFB68A) else Color(0xFFB4530F)
+    val warn = c.late
     val board = rt.updateFor(t.from)
     val delay = board?.let { u ->
         val base = u.baseDeparture ?: return@let null
@@ -178,9 +258,9 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo) {
 }
 
 @Composable
-private fun GapRow(count: Int) {
+private fun GapRow(count: Int, trainLabel: String? = null, modifier: Modifier = Modifier) {
     val c = LocalTchou.current
-    Row(Modifier.fillMaxWidth().height(30.dp)) {
+    Row(modifier.fillMaxWidth().height(30.dp)) {
         Spacer(Modifier.width(52.dp + 10.dp))
         Canvas(Modifier.width(18.dp).fillMaxHeight()) {
             drawLine(
@@ -190,8 +270,12 @@ private fun GapRow(count: Int) {
         }
         Spacer(Modifier.width(10.dp))
         Text(
-            if (count > 1) "$count autres arrêts" else "1 autre arrêt",
-            fontSize = 13.sp, color = c.muted, modifier = Modifier.align(Alignment.CenterVertically),
+            trainLabel?.let { "Le train est ${it.replaceFirstChar { ch -> ch.lowercase() }}" }
+                ?: if (count > 1) "$count autres arrêts" else "1 autre arrêt",
+            fontSize = 13.sp,
+            fontWeight = if (trainLabel != null) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (trainLabel != null) c.text else c.muted,
+            modifier = Modifier.align(Alignment.CenterVertically),
         )
     }
 }
@@ -203,9 +287,10 @@ private fun StopRow(
     next: StopItem?,
     rt: RealtimeInfo?,
     onStation: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = LocalTchou.current
-    val warn = if (c.dark) Color(0xFFFFB68A) else Color(0xFFB4530F)
+    val warn = c.late
     val s = item.stop
     val mine = item.kind == Kind.BOARD || item.kind == Kind.ALIGHT
     val outside = item.kind == Kind.ORIGIN || item.kind == Kind.TERMINUS
@@ -232,7 +317,7 @@ private fun StopRow(
     val textColor = if (outside) c.faded else c.text
 
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp)
+        modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp)
             .then(if (s.stationId.isNotBlank()) Modifier.clickable(role = Role.Button) { onStation(s.stationId, s.name) } else Modifier),
     ) {
         Column(Modifier.width(52.dp).padding(top = 12.dp)) {
@@ -277,5 +362,63 @@ private fun StopRow(
             )
             if (s.stationId.isNotBlank()) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = c.muted)
         }
+    }
+}
+
+/** « Entre Narbonne et Béziers » ou « À l'arrêt à Sète ». */
+private fun trainWhere(p: TrainPosition, stops: List<TrainStop>): String = when (p) {
+    is TrainPosition.AtStop -> "À l'arrêt à ${stops[p.index].name}"
+    is TrainPosition.Between -> "Entre ${stops[p.from].name} et ${stops[p.to].name}"
+}
+
+private fun inMinutes(from: LocalDateTime, to: LocalDateTime): String {
+    val m = Duration.between(from, to).toMinutes()
+    return when {
+        m < 1 -> "dans un instant"
+        m < 60 -> "dans $m min"
+        else -> "dans ${m / 60} h ${"%02d".format(m % 60)}"
+    }
+}
+
+/** Ligne de résumé : où est le train, et quand il arrive à ma gare. */
+@Composable
+private fun PositionLine(t: Ticket, stops: List<TrainStop>, tl: TrainTimeline, p: TrainPosition, now: LocalDateTime) {
+    val c = LocalTchou.current
+    val board = stops.indexOfFirst { sameStation(it.name, t.from) }
+    val alight = stops.indexOfLast { sameStation(it.name, t.to) }
+    // Dernier arrêt déjà atteint (ou quitté) par le train.
+    val reached = when (p) { is TrainPosition.AtStop -> p.index; is TrainPosition.Between -> p.from }
+    val where = when (p) {
+        is TrainPosition.AtStop -> trainWhere(p, stops) + (p.leaves?.takeIf { it.isAfter(now) }?.let { " · repart à ${Ticket.formatTime(it.toLocalTime())}" } ?: "")
+        is TrainPosition.Between -> trainWhere(p, stops)
+    }
+    val next = when {
+        board >= 0 && reached < board -> " · arrive à ${stops[board].name} ${inMinutes(now, tl.passage(board))}"
+        alight > board && board >= 0 && reached < alight -> " · arrivée à ${stops[alight].name} vers ${Ticket.formatTime(tl.passage(alight).toLocalTime())}"
+        else -> ""
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(16.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Train, null, Modifier.size(11.dp), tint = c.onAccent)
+        }
+        Text(where + next, fontSize = 13.sp, color = c.text, lineHeight = 18.sp)
+    }
+    Text(
+        "Position estimée d'après les horaires et les retards annoncés.",
+        fontSize = 12.sp, color = c.muted,
+    )
+}
+
+/** Petite icône de train posée sur la ligne, avec un halo clair qui laisse voir la ligne dessous. */
+@Composable
+private fun TrainMarker(modifier: Modifier) {
+    val c = LocalTchou.current
+    Box(
+        modifier.size(16.dp)
+            .drawBehind { drawCircle(c.accent.copy(alpha = 0.22f), radius = size.minDimension / 2 + 4.dp.toPx()) }
+            .clip(CircleShape).background(c.accent),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Train, contentDescription = null, modifier = Modifier.size(11.dp), tint = c.onAccent)
     }
 }

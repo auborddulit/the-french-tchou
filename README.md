@@ -18,6 +18,7 @@ Horaires et temps réel :
 
 - Arrêts du train, récupérés une fois puis gardés hors ligne : ton trajet, l'origine et le terminus.
 - Retards et suppressions en temps réel, la veille, le jour et le lendemain du voyage.
+- Position estimée du train sur le schéma de la ligne (d'après les horaires et les retards : la SNCF ne publie pas de position GPS).
 - Tableau des départs et arrivées de chaque gare, et gares favorites sur l'écran d'accueil.
 
 Deux sources au choix, dans les Réglages :

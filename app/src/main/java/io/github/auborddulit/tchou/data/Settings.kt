@@ -12,7 +12,7 @@ enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DA
 
 enum class Accent(val label: String) {
     SYSTEM("Système"), BLEU("Bleu"), VIOLET("Violet"), FRAMBOISE("Framboise"),
-    AMBRE("Ambre"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
+    CUIVRE("Cuivre"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
 }
 
 /** D'où viennent les arrêts, le temps réel et les tableaux des gares. */
@@ -48,9 +48,9 @@ class SettingsRepository(context: Context) {
 
     private fun read() = Settings(
         theme = runCatching { ThemeMode.valueOf(prefs.getString("theme", null) ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
-        // « ORANGE » est devenu « AMBRE » en 0.3.4.
+        // « ORANGE » est devenu « AMBRE » en 0.3.4, puis « CUIVRE » en 0.5.0.
         accent = runCatching {
-            Accent.valueOf((prefs.getString("accent", null) ?: "SYSTEM").let { if (it == "ORANGE") "AMBRE" else it })
+            Accent.valueOf((prefs.getString("accent", null) ?: "SYSTEM").let { if (it == "ORANGE" || it == "AMBRE") "CUIVRE" else it })
         }.getOrDefault(Accent.SYSTEM),
         maxBrightness = prefs.getBoolean("luminosite_max", true),
         keepScreenOn = prefs.getBoolean("ecran_allume", true),
