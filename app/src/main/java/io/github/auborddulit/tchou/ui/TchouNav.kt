@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.auborddulit.tchou.ui.screens.AboutScreen
 import io.github.auborddulit.tchou.ui.screens.ControlScreen
 import io.github.auborddulit.tchou.ui.screens.EditScreen
 import io.github.auborddulit.tchou.ui.screens.ImportScreen
@@ -22,6 +23,7 @@ object Routes {
     const val TRIPS = "voyages"
     const val IMPORT = "import"
     const val SETTINGS = "reglages"
+    const val ABOUT = "a-propos"
     const val TICKET = "billet/{id}"
     const val CONTROL = "controle/{id}"
     const val EDIT = "modifier/{id}"
@@ -64,7 +66,10 @@ fun TchouNav(importRequests: Int) {
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { nav.popBackStack() })
+            SettingsScreen(onBack = { nav.popBackStack() }, onAbout = { nav.navigate(Routes.ABOUT) })
+        }
+        composable(Routes.ABOUT) {
+            AboutScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.TICKET, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
