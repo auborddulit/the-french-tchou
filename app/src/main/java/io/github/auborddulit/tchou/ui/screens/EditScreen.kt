@@ -56,7 +56,7 @@ fun EditScreen(id: String, onDone: () -> Unit) {
             SecondaryButton("Annuler", onClick = onDone, modifier = Modifier.weight(1f))
             PrimaryButton(
                 "Enregistrer",
-                onClick = { scope.launch { repo.save(form.toTicket(ticket)); onDone() } },
+                onClick = { val f = form; scope.launch { repo.update(id) { f.toTicket(it) }; onDone() } },
                 modifier = Modifier.weight(1f).height(52.dp),
             )
         }

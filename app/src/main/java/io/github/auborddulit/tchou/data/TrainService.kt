@@ -153,10 +153,8 @@ class TrainService(
         if (t.trainNumber.isBlank()) return false
         val run = src.trainStops(t.trainNumber, date, t.from, t.to, t.depTime) ?: return false
         if (run.isEmpty()) return false
-        val fresh = tickets.get(ticketId) ?: return false
-        tickets.save(
-            fresh.copy(stops = run.map { TrainStop(it.name, it.stationId, it.arrival?.toString().orEmpty(), it.departure?.toString().orEmpty()) })
-        )
+        val stops = run.map { TrainStop(it.name, it.stationId, it.arrival?.toString().orEmpty(), it.departure?.toString().orEmpty()) }
+        tickets.update(ticketId) { it.copy(stops = stops) } ?: return false
         return true
     }
 

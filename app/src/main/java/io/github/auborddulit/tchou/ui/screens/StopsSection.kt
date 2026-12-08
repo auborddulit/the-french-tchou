@@ -42,6 +42,9 @@ import io.github.auborddulit.tchou.data.TrainPosition
 import io.github.auborddulit.tchou.data.TrainTimeline
 import io.github.auborddulit.tchou.data.trainTimeline
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -109,10 +112,14 @@ fun StopsSection(
 
     // Position estimée du train, recalculée toutes les 30 secondes (sans réseau).
     var now by remember { mutableStateOf(LocalDateTime.now(Ticket.ZONE)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now(Ticket.ZONE)
-            delay(30_000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // Seulement quand l'écran est visible ; au retour dans l'appli, la position est recalculée aussitôt.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now(Ticket.ZONE)
+                delay(30_000)
+            }
         }
     }
     val timeline = remember(t, stops, realtime) { trainTimeline(t, stops, realtime) }

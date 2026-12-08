@@ -5,12 +5,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -29,18 +34,36 @@ class TicketRepository(context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
+    /** Une seule écriture de la liste à la fois : sans lui, deux enregistrements simultanés se marchent dessus. */
+    private val lock = Mutex()
+
     private val _tickets = MutableStateFlow(load())
     val tickets: StateFlow<List<Ticket>> = _tickets.asStateFlow()
 
-    private fun load(): List<Ticket> = runCatching {
-        if (!indexFile.exists()) emptyList()
-        else json.decodeFromString<List<Ticket>>(indexFile.readText())
-    }.getOrDefault(emptyList())
+    private fun load(): List<Ticket> {
+        if (!indexFile.exists()) return emptyList()
+        return try {
+            json.decodeFromString<List<Ticket>>(indexFile.readText())
+        } catch (e: Exception) {
+            // Liste illisible : on la met de côté au lieu de l'écraser au prochain enregistrement.
+            // Les PDF et les codes restent dans files/tickets/.
+            runCatching {
+                indexFile.copyTo(File(root, "tickets.json.illisible-${System.currentTimeMillis()}"), overwrite = true)
+            }
+            emptyList()
+        }
+    }
 
+    /** Écrit la liste dans un fichier temporaire, puis le met à la place de l'ancien d'un seul geste. À appeler sous [lock]. */
     private fun persist(list: List<Ticket>) {
         val tmp = File(root, "tickets.json.tmp")
         tmp.writeText(json.encodeToString(list))
-        tmp.renameTo(indexFile)
+        try {
+            Files.move(tmp.toPath(), indexFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IOException("Impossible d'enregistrer la liste des billets.", e)
+        }
         _tickets.value = list
     }
 
@@ -53,13 +76,27 @@ class TicketRepository(context: Context) {
     fun pdfFile(t: Ticket): File? = t.pdfFile?.let { File(dirOf(t.id), it) }?.takeIf { it.exists() }
 
     suspend fun save(ticket: Ticket) = withContext(Dispatchers.IO) {
-        val list = _tickets.value.filterNot { it.id == ticket.id } + ticket
-        persist(list)
+        lock.withLock { persist(_tickets.value.filterNot { it.id == ticket.id } + ticket) }
+    }
+
+    /**
+     * Modifie le billet [id] à partir de sa version la plus récente (et non d'une copie lue plus tôt,
+     * qui effacerait ce qui a été enregistré entre-temps). Renvoie le billet modifié, ou null s'il n'existe plus.
+     */
+    suspend fun update(id: String, transform: (Ticket) -> Ticket): Ticket? = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val current = _tickets.value.firstOrNull { it.id == id } ?: return@withLock null
+            val updated = transform(current).copy(id = id)
+            persist(_tickets.value.map { if (it.id == id) updated else it })
+            updated
+        }
     }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
-        File(ticketsDir, id).deleteRecursively()
-        persist(_tickets.value.filterNot { it.id == id })
+        lock.withLock {
+            persist(_tickets.value.filterNot { it.id == id })
+            File(ticketsDir, id).deleteRecursively()
+        }
     }
 
     /** Sauvegarde : un ZIP avec la liste et tous les fichiers. */
@@ -97,7 +134,7 @@ class TicketRepository(context: Context) {
             }
         }
         val ids = imported.map { it.id }.toSet()
-        persist(_tickets.value.filterNot { it.id in ids } + imported)
+        lock.withLock { persist(_tickets.value.filterNot { it.id in ids } + imported) }
         imported.size
     }
 }
