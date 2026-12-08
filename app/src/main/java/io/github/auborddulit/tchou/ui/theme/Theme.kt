@@ -37,7 +37,8 @@ private fun tones(accent: Accent, dark: Boolean): AccentTones {
         Accent.BLEU -> if (dark) t(0xFF8AB4F8, 0xFF1A2A44, 0xFFAFCBFA, 0xFF0A1F44) else t(0xFF1D5FC2, 0xFFE3ECFA, 0xFF164A98, 0xFFFFFFFF)
         Accent.VIOLET -> if (dark) t(0xFFD0BCFF, 0xFF2B2340, 0xFFE0D2FF, 0xFF21005D) else t(0xFF6750A4, 0xFFEDE7F6, 0xFF4F378B, 0xFFFFFFFF)
         Accent.FRAMBOISE -> if (dark) t(0xFFFFAFD2, 0xFF3B1C2B, 0xFFFFC9E0, 0xFF3E0021) else t(0xFFB0306A, 0xFFF9E3EE, 0xFF8C2654, 0xFFFFFFFF)
-        Accent.ORANGE -> if (dark) t(0xFFFFB68A, 0xFF3A2416, 0xFFFFCBA8, 0xFF3A1600) else t(0xFFB4530F, 0xFFFBEADF, 0xFF8A3F0B, 0xFFFFFFFF)
+        // Ambre : contraste ≥ 4,5:1 sur blanc en clair, et sur le fond sombre en sombre.
+        Accent.AMBRE -> if (dark) t(0xFFFFC46B, 0xFF3A2A10, 0xFFFFD596, 0xFF3A2300) else t(0xFF9A5B00, 0xFFFDF0DB, 0xFF774500, 0xFFFFFFFF)
         Accent.VERT -> if (dark) t(0xFF8FD694, 0xFF1B3020, 0xFFB0E5B3, 0xFF0A2E0F) else t(0xFF2E7D32, 0xFFE4F2E5, 0xFF22602A, 0xFFFFFFFF)
         Accent.ARDOISE -> if (dark) t(0xFFB5C3D6, 0xFF222A35, 0xFFCBD6E4, 0xFF1A2330) else t(0xFF44546A, 0xFFE6EAF0, 0xFF34404F, 0xFFFFFFFF)
     }

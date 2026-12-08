@@ -1,38 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Billet au trait pour l'en-tête : recadré, teinté selon le thème -->
+<!-- Billet au trait pour l'en-tête (même dessin que l'icône), teinté selon le thème -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp"
     android:height="40dp"
-    android:viewportWidth="70"
-    android:viewportHeight="70">
+    android:viewportWidth="48"
+    android:viewportHeight="48">
     <group
-        android:translateX="-19"
-        android:translateY="-19">
-        <group
-            android:pivotX="54"
-            android:pivotY="54"
-            android:rotation="-10">
-            <path
-                android:pathData="M29,37 H79 A5,5 0 0 1 84,42 V48 A6,6 0 0 0 84,60 V66 A5,5 0 0 1 79,71 H29 A5,5 0 0 1 24,66 V60 A6,6 0 0 0 24,48 V42 A5,5 0 0 1 29,37 Z"
-                android:strokeColor="#000000"
-                android:strokeWidth="2.8"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round" />
-            <path
-                android:pathData="M65,42 V44.5 M65,49 V51.5 M65,56 V58.5 M65,63 V66"
-                android:strokeColor="#000000"
-                android:strokeWidth="2.8"
-                android:strokeLineCap="round" />
-            <path
-                android:pathData="M34,47 H54 M44,47 V62"
-                android:strokeColor="#000000"
-                android:strokeWidth="2.8"
-                android:strokeLineCap="round" />
-            <path
-                android:pathData="M71.5,49.5 H77 A1.5,1.5 0 0 1 78.5,51 V56.5 A1.5,1.5 0 0 1 77,58 H71.5 A1.5,1.5 0 0 1 70,56.5 V51 A1.5,1.5 0 0 1 71.5,49.5 Z"
-                android:strokeColor="#000000"
-                android:strokeWidth="2.8"
-                android:strokeLineJoin="round" />
-        </group>
+        android:pivotX="24"
+        android:pivotY="24"
+        android:rotation="-10">
+        <path
+            android:pathData="M7.5,13.5 H40.5 A2.5,2.5 0 0 1 43,16 V21 A3,3 0 0 0 43,27 V32 A2.5,2.5 0 0 1 40.5,34.5 H7.5 A2.5,2.5 0 0 1 5,32 V27 A3,3 0 0 0 5,21 V16 A2.5,2.5 0 0 1 7.5,13.5 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M32.5,16 V17.4 M32.5,19.9 V21.3 M32.5,23.3 V24.7 M32.5,26.7 V28.1 M32.5,30.6 V32"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M9.5,19 H21 M15.25,19 V29.5"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M36.1,18.5 H39.4 A0.6,0.6 0 0 1 40,19.1 V22.4 A0.6,0.6 0 0 1 39.4,23 H36.1 A0.6,0.6 0 0 1 35.5,22.4 V19.1 A0.6,0.6 0 0 1 36.1,18.5 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M35.5,26.5 H40 M35.5,29.5 H38.5"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
     </group>
 </vector>

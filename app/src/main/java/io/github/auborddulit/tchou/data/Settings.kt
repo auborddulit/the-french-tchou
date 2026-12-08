@@ -12,7 +12,7 @@ enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DA
 
 enum class Accent(val label: String) {
     SYSTEM("Système"), BLEU("Bleu"), VIOLET("Violet"), FRAMBOISE("Framboise"),
-    ORANGE("Orange"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
+    AMBRE("Ambre"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
 }
 
 /** Une gare mise en favori (identifiant SNCF + nom affiché). */
@@ -41,7 +41,10 @@ class SettingsRepository(context: Context) {
 
     private fun read() = Settings(
         theme = runCatching { ThemeMode.valueOf(prefs.getString("theme", null) ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
-        accent = runCatching { Accent.valueOf(prefs.getString("accent", null) ?: "SYSTEM") }.getOrDefault(Accent.SYSTEM),
+        // « ORANGE » est devenu « AMBRE » en 0.3.4.
+        accent = runCatching {
+            Accent.valueOf((prefs.getString("accent", null) ?: "SYSTEM").let { if (it == "ORANGE") "AMBRE" else it })
+        }.getOrDefault(Accent.SYSTEM),
         maxBrightness = prefs.getBoolean("luminosite_max", true),
         keepScreenOn = prefs.getBoolean("ecran_allume", true),
         apiKey = prefs.getString("cle_api_sncf", "").orEmpty(),
