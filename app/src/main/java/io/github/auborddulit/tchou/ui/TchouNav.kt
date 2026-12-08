@@ -76,8 +76,8 @@ fun TchouNav(importRequests: Int) {
             TicketScreen(
                 id = id,
                 onBack = { nav.popBackStack() },
-                onControl = { nav.navigate(Routes.control(id)) },
-                onEdit = { nav.navigate(Routes.edit(id)) },
+                onControl = { nav.navigate(Routes.control(it)) },
+                onEdit = { nav.navigate(Routes.edit(it)) },
                 onStation = { sid, name, from -> nav.navigate(Routes.station(sid, name, from)) },
             )
         }

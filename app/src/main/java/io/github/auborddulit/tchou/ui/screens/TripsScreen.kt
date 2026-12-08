@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.R
+import io.github.auborddulit.tchou.data.groupByTrain
+import io.github.auborddulit.tchou.data.travellerLabel
 import io.github.auborddulit.tchou.app
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -83,7 +85,8 @@ import java.util.Locale
 private sealed interface TripRow {
     data class Day(val title: String, val subtitle: String) : TripRow
     data class Connection(val station: String, val wait: Duration) : TripRow
-    data class Item(val ticket: Ticket) : TripRow
+    /** Un train : un billet, ou ceux de plusieurs passagers qui voyagent ensemble. */
+    data class Item(val tickets: List<Ticket>) : TripRow
 }
 
 private val FR = Locale.FRENCH
@@ -115,9 +118,9 @@ private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
     sorted.groupBy { it.localDate }.forEach { (day, tickets) ->
         val (t, s) = dayLabel(day)
         rows += TripRow.Day(t, s)
-        tickets.sortedWith(compareBy({ it.departure }, { it.createdAt })).forEach { ticket ->
-            waits[ticket.id]?.let { rows += TripRow.Connection(ticket.from, it) }
-            rows += TripRow.Item(ticket)
+        groupByTrain(tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))).forEach { group ->
+            group.firstNotNullOfOrNull { waits[it.id] }?.let { rows += TripRow.Connection(group[0].from, it) }
+            rows += TripRow.Item(group)
         }
     }
     return rows
@@ -156,6 +159,8 @@ fun TripsScreen(
     }
     val upcoming = remember(tickets, now) { tickets.filterNot { it.isPast(now) } }
     val past = remember(tickets, now) { tickets.filter { it.isPast(now) } }
+    // Plusieurs passagers sur un même train comptent pour un voyage.
+    val upcomingTrains = remember(upcoming) { groupByTrain(upcoming).size }
     val rows = remember(tickets, showPast, now) { buildRows(if (showPast) past else upcoming, showPast) }
 
     Column(
@@ -208,7 +213,7 @@ fun TripsScreen(
         }
 
         Segmented(
-            options = listOf(false to "À venir · ${upcoming.size}", true to "Passés"),
+            options = listOf(false to "À venir · ${upcomingTrains}", true to "Passés"),
             selected = showPast, onSelect = { showPast = it },
         )
 
@@ -244,7 +249,7 @@ fun TripsScreen(
                             fontSize = 13.sp, color = c.muted,
                         )
                     }
-                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.ticket) { onOpen(row.ticket.id) } }
+                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets) { onOpen(row.tickets[0].id) } }
                 }
             }
         }
@@ -258,9 +263,16 @@ fun TripsScreen(
     }
 }
 
+/** Carte d'un train. [travellers] : le billet, ou ceux des passagers qui voyagent ensemble. */
 @Composable
-fun TripCard(t: Ticket, onClick: () -> Unit) {
+fun TripCard(travellers: List<Ticket>, onClick: () -> Unit) {
     val c = LocalTchou.current
+    val t = travellers[0]
+    fun details(x: Ticket) = buildList {
+        if (x.coach.isNotBlank()) add("Voiture ${x.coach}")
+        if (x.seat.isNotBlank()) add("Place ${x.seat}")
+        if (x.coach.isBlank() && x.seat.isBlank() && x.travelClass.isNotBlank()) add("Classe ${x.travelClass}")
+    }.joinToString(" · ")
     TCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Pill(t.title, icon = Icons.Outlined.Train)
@@ -271,18 +283,30 @@ fun TripCard(t: Ticket, onClick: () -> Unit) {
             StopLine(Ticket.formatTime(t.depTime), t.from.ifBlank { "Départ" }, filled = false)
             StopLine(Ticket.formatTime(t.arrTime), t.to.ifBlank { "Arrivée" }, filled = true)
         }
-        val details = buildList {
-            if (t.coach.isNotBlank()) add("Voiture ${t.coach}")
-            if (t.seat.isNotBlank()) add("Place ${t.seat}")
-            if (t.coach.isBlank() && t.seat.isBlank() && t.travelClass.isNotBlank()) add("Classe ${t.travelClass}")
-        }.joinToString(" · ")
-        if (details.isNotEmpty() || t.reference.isNotBlank()) {
+        if (travellers.size > 1) {
+            // Une ligne par passager : nom, voiture et place.
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (details.isNotEmpty()) Text(details, fontSize = 13.sp, color = c.muted)
-                if (t.reference.isNotBlank()) Row {
-                    Text("Réf. ", fontSize = 13.sp, color = c.muted)
-                    Text(t.reference, fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                travellers.forEachIndexed { i, x ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            travellerLabel(x, i), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        )
+                        Text(details(x), fontSize = 13.sp, color = c.muted, maxLines = 1)
+                    }
+                }
+            }
+        } else {
+            val line = details(t)
+            if (line.isNotEmpty() || t.reference.isNotBlank()) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (line.isNotEmpty()) Text(line, fontSize = 13.sp, color = c.muted)
+                    if (t.reference.isNotBlank()) Row {
+                        Text("Réf. ", fontSize = 13.sp, color = c.muted)
+                        Text(t.reference, fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

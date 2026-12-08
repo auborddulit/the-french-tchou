@@ -69,4 +69,43 @@ class JourneysTest {
         assertEquals("2026-12-09T00:40", t.arrival.toString())
         assertEquals(Duration.ofMinutes(70), t.duration)
     }
+
+    private fun passager(id: String, nom: String, train: String = "7882", to: String = "Montpellier St Roch", cree: Long = 0) =
+        Ticket(
+            id = id, trainNumber = train, date = "2026-12-08", departureTime = "16:02", arrivalTime = "17:46",
+            from = "Perpignan", to = to, passenger = nom, createdAt = cree,
+        )
+
+    @Test
+    fun passagersDuMemeTrain() {
+        val marie = passager("m", "Marie Dupont", cree = 1)
+        val paul = passager("p", "Paul Dupont", to = "MONTPELLIER SAINT-ROCH", cree = 2)
+        val autreTrain = passager("x", "Luc Martin", train = "7884")
+        val autreTrajet = passager("y", "Zoé Martin", to = "Béziers")
+        assertTrue(sameTrain(marie, paul))
+        assertFalse(sameTrain(marie, autreTrain))
+        assertFalse(sameTrain(marie, autreTrajet))
+        // Sans numéro de train, on ne regroupe pas.
+        assertFalse(sameTrain(marie.copy(trainNumber = ""), paul.copy(trainNumber = "")))
+
+        val all = listOf(paul, autreTrain, marie, autreTrajet)
+        assertEquals(listOf("m", "p"), travellersOf(paul, all).map { it.id })
+        assertEquals(listOf("x"), travellersOf(autreTrain, all).map { it.id })
+        assertEquals(listOf(listOf("m", "p"), listOf("x"), listOf("y")), groupByTrain(all).map { g -> g.map { it.id } })
+        assertEquals("Paul Dupont", travellerLabel(paul, 1))
+        assertEquals("Billet 2", travellerLabel(paul.copy(passenger = ""), 1))
+    }
+
+    @Test
+    fun voyageAvecCorrespondanceADeux() {
+        val a1 = passager("a1", "Marie", cree = 1)
+        val a2 = passager("a2", "Paul", cree = 2)
+        val b1 = Ticket(id = "b1", trainNumber = "6213", date = "2026-12-08", departureTime = "18:10", arrivalTime = "21:30", from = "Montpellier St Roch", to = "Paris Gare de Lyon", passenger = "Marie")
+        val b2 = b1.copy(id = "b2", passenger = "Paul")
+        val all = listOf(a1, a2, b1, b2)
+        // Le voyage de chacun enchaîne les deux trains, sans s'arrêter au billet du voisin.
+        assertEquals(2, journeyOf(a1, all).size)
+        assertEquals("a2", journeyOf(a2, all).first().id)
+        assertEquals("b2", journeyOf(b2, all).last().id)
+    }
 }
