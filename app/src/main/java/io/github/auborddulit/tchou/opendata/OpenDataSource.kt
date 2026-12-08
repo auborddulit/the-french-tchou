@@ -31,7 +31,11 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         private val YMD = DateTimeFormatter.BASIC_ISO_DATE
 
         /** Noms des horaires open data parfois en capitales (« FIGUERES-VILAFANT ») : on les adoucit. */
-        fun pretty(name: String): String = if (name.any { it.isLowerCase() }) name else TicketParser.prettyStation(name)
+        fun pretty(name: String): String {
+            // « Paris Gare de Lyon Hall 1 - 2 » → « Paris Gare de Lyon »
+            val n = name.replace(Regex("""\s+Hall\s.*$""", RegexOption.IGNORE_CASE), "").trim()
+            return if (n.any { it.isLowerCase() }) n else TicketParser.prettyStation(n)
+        }
 
         /** Comparaison de gares un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 ». */
         fun looseSame(a: String, b: String): Boolean {
