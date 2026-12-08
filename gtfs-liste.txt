@@ -1,0 +1,13 @@
+Archive:  gtfs.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+      504  2026-12-07 20:48   agency.txt
+ 83938236  2026-12-07 20:47   stop_times.txt
+      194  2026-12-07 20:48   feed_info.txt
+  6982987  2026-12-07 20:48   calendar_dates.txt
+    68557  2026-12-07 20:47   routes.txt
+       81  2026-12-07 20:48   transfers.txt
+   719283  2026-12-07 20:48   stops.txt
+ 10261744  2026-12-07 20:48   trips.txt
+---------                     -------
+101971586                     8 files

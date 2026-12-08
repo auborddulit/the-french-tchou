@@ -1,0 +1,15 @@
+gtfs http 200 taille 5849134
+-rw-r--r-- 1 runner runner 5849134 Dec  8 13:23 gtfs.zip
+518947
+4.0K	g/agency.txt
+6.7M	g/calendar_dates.txt
+4.0K	g/feed_info.txt
+68K	g/routes.txt
+81M	g/stop_times.txt
+704K	g/stops.txt
+4.0K	g/transfers.txt
+9.8M	g/trips.txt
+sncf-siri-lite-estimated-timetable http 200 taille 13358765 type text/xml; charset=UTF-8
+sncf-siri-lite-situation-exchange http 200 taille 3708184 type text/xml; charset=UTF-8
+sncf-gtfs-rt-trip-updates http 200 taille 841043 type application/x-protobuf; charset=UTF-8
+sncf-gtfs-rt-service-alerts http 200 taille 717913 type application/x-protobuf; charset=UTF-8

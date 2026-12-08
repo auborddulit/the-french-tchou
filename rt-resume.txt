@@ -1,0 +1,435 @@
+entites: 1214
+header: gtfs_realtime_version: "1.0"
+incrementality: FULL_DATASET
+timestamp: 1796736136
+
+trip_id trouves dans trips.txt: 1084
+annules: 8
+stu avec seq 0, stop_id 10850, delay 10850, time 10850
+
+id: "OCESN8560F1187_F:OUI:FR:Line::2881AC3D-A347-4440-BEF8-23ACAB159588::87671008:87391003:7:1155:20261211"
+trip_update {
+  trip {
+    trip_id: "OCESN8560F1187_F:OUI:FR:Line::2881AC3D-A347-4440-BEF8-23ACAB159588::87671008:87391003:7:1155:20261211"
+    start_time: "06:29:00"
+    start_date: "20261208"
+  }
+  stop_time_update {
+    departure {
+      delay: 0
+      time: 1796707740
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87671008"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796708580
+    }
+    departure {
+      delay: 600
+      time: 1796709780
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87671339"
+  }
+  stop_time_update {
+    arrival {
+      delay: 600
+      time: 1796711280
+    }
+    departure {
+      delay: 600
+      time: 1796711520
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87672006"
+  }
+  stop_time_update {
+    arrival {
+      delay: 600
+      time: 1796712780
+    }
+    departure {
+      delay: 600
+      time: 1796712960
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87672253"
+  }
+  stop_time_update {
+    arrival {
+      delay: 600
+      time: 1796714520
+    }
+    departure {
+      delay: 16200
+      time: 1796730660
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87673202"
+  }
+  stop_time_update {
+    arrival {
+      delay: 18600
+      time: 1796737800
+    }
+    departure {
+      delay: 18600
+      time: 1796738160
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87581009"
+  }
+  stop_time_update {
+    arrival {
+      delay: 18600
+      time: 1796745900
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87391003"
+  }
+  timestamp: 1796735691
+}
+
+-----
+id: "OCESN12176F1187_F:OUI:FR:Line::19ea029b-6782-421a-8481-7470f5718e47::87756056:87212027:18:1554:20261212"
+trip_update {
+  trip {
+    trip_id: "OCESN12176F1187_F:OUI:FR:Line::19ea029b-6782-421a-8481-7470f5718e47::87756056:87212027:18:1554:20261212"
+    start_time: "06:57:00"
+    start_date: "20261208"
+  }
+  stop_time_update {
+    departure {
+      delay: 0
+      time: 1796709420
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87756056"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796710500
+    }
+    departure {
+      delay: 0
+      time: 1796710680
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757674"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796711160
+    }
+    departure {
+      delay: 0
+      time: 1796711400
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757625"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796712660
+    }
+    departure {
+      delay: 0
+      time: 1796712840
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757526"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796713680
+    }
+    departure {
+      delay: 0
+      time: 1796713860
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87755447"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796716020
+    }
+    departure {
+      delay: 0
+      time: 1796716200
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87755009"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1800
+      time: 1796720460
+    }
+    departure {
+      delay: 1800
+      time: 1796721300
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87751008"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1200
+      time: 1796721360
+    }
+    departure {
+      delay: 1200
+      time: 1796721540
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87319012"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1500
+      time: 1796723040
+    }
+    departure {
+      delay: 1500
+      time: 1796723220
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87318964"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1500
+      time: 1796727180
+    }
+    departure {
+      delay: 1200
+      time: 1796727480
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87723197"
+  }
+  stop_time_update {
+    arrival {
+      delay: 900
+      time: 1796729340
+    }
+    departure {
+      delay: 1200
+      time: 1796729820
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87725689"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1200
+      time: 1796732580
+    }
+    departure {
+      delay: 1200
+      time: 1
+-----
+id: "OCESN5516F1187_F:OUI:FR:Line::19ea029b-6782-421a-8481-7470f5718e47::87756056:87141002:19:1702:20261212"
+trip_update {
+  trip {
+    trip_id: "OCESN5516F1187_F:OUI:FR:Line::19ea029b-6782-421a-8481-7470f5718e47::87756056:87141002:19:1702:20261212"
+    start_time: "06:57:00"
+    start_date: "20261208"
+  }
+  stop_time_update {
+    departure {
+      delay: 0
+      time: 1796709420
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87756056"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796710500
+    }
+    departure {
+      delay: 0
+      time: 1796710680
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757674"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796711160
+    }
+    departure {
+      delay: 0
+      time: 1796711400
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757625"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796712660
+    }
+    departure {
+      delay: 0
+      time: 1796712840
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87757526"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796713680
+    }
+    departure {
+      delay: 0
+      time: 1796713860
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87755447"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796716020
+    }
+    departure {
+      delay: 0
+      time: 1796716200
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87755009"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1800
+      time: 1796720460
+    }
+    departure {
+      delay: 1800
+      time: 1796721300
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87751008"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1200
+      time: 1796721360
+    }
+    departure {
+      delay: 1200
+      time: 1796721540
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87319012"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1500
+      time: 1796723040
+    }
+    departure {
+      delay: 1500
+      time: 1796723220
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87318964"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1500
+      time: 1796727180
+    }
+    departure {
+      delay: 1200
+      time: 1796727480
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87723197"
+  }
+  stop_time_update {
+    arrival {
+      delay: 900
+      time: 1796729340
+    }
+    departure {
+      delay: 1200
+      time: 1796729820
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87725689"
+  }
+  stop_time_update {
+    arrival {
+      delay: 1200
+      time: 1796732580
+    }
+    departure {
+      delay: 1200
+      time: 179
+-----
+id: "OCESN8530F1187_F:OUI:FR:Line::75E9980B-E8DF-4696-8E87-123692055B00::87677005:87391003:7:1155:20261212"
+trip_update {
+  trip {
+    trip_id: "OCESN8530F1187_F:OUI:FR:Line::75E9980B-E8DF-4696-8E87-123692055B00::87677005:87391003:7:1155:20261212"
+    start_time: "07:05:00"
+    start_date: "20261208"
+  }
+  stop_time_update {
+    departure {
+      delay: 0
+      time: 1796709900
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87677005"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796710500
+    }
+    departure {
+      delay: 0
+      time: 1796710620
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87677120"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796711220
+    }
+    departure {
+      delay: 0
+      time: 1796711400
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87673400"
+  }
+  stop_time_update {
+    arrival {
+      delay: 0
+      time: 1796712060
+    }
+    departure {
+      delay: 0
+      time: 1796712240
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87673004"
+  }
+  stop_time_update {
+    arrival {
+      delay: 600
+      time: 1796714760
+    }
+    departure {
+      delay: 16200
+      time: 1796730660
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87673202"
+  }
+  stop_time_update {
+    arrival {
+      delay: 18600
+      time: 1796737800
+    }
+    departure {
+      delay: 18600
+      time: 1796738160
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87581009"
+  }
+  stop_time_update {
+    arrival {
+      delay: 18600
+      time: 1796745900
+    }
+    stop_id: "StopPoint:OCETGV INOUI-87391003"
+  }
+  timestamp: 1796735691
+}
+
+-----
