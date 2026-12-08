@@ -25,6 +25,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
+            <!-- « Partager » plusieurs PDF d'un coup -->
+            <intent-filter android:label="@string/import_label">
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
             <!-- « Ouvrir avec » Tchou -->
             <intent-filter android:label="@string/import_label">
                 <action android:name="android.intent.action.VIEW" />

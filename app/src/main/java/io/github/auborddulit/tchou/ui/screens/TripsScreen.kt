@@ -45,10 +45,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.pretty
-import io.github.auborddulit.tchou.pdf.TicketParser
 import io.github.auborddulit.tchou.ui.Pill
 import io.github.auborddulit.tchou.ui.PrimaryButton
 import io.github.auborddulit.tchou.ui.Segmented
@@ -80,11 +84,6 @@ fun dayLabel(d: LocalDate?, today: LocalDate = LocalDate.now(Ticket.ZONE)): Pair
     }
 }
 
-private fun sameStation(a: String, b: String): Boolean {
-    fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-    return a.isNotBlank() && n(a) == n(b)
-}
-
 private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
     val sorted = list.sortedWith(compareBy<Ticket>({ it.departure ?: java.time.LocalDateTime.MAX }, { it.createdAt }))
         .let { if (past) it.reversed() else it }
@@ -95,14 +94,8 @@ private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
         val ordered = tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))
         ordered.forEachIndexed { i, ticket ->
             val prev = ordered.getOrNull(i - 1)
-            if (prev != null && sameStation(prev.to, ticket.from)) {
-                val a = prev.arrival
-                val d = ticket.departure
-                if (a != null && d != null) {
-                    val wait = Duration.between(a, d)
-                    if (!wait.isNegative && wait.toHours() < 8) rows += TripRow.Connection(ticket.from, wait)
-                }
-            }
+            val wait = prev?.let { connectionWait(it, ticket) }
+            if (wait != null) rows += TripRow.Connection(ticket.from, wait)
             rows += TripRow.Item(ticket)
         }
     }
@@ -116,9 +109,9 @@ fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -
     val tickets by ctx.app.tickets.tickets.collectAsStateWithLifecycle()
     var showPast by rememberSaveable { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            ctx.app.importSession.start(uri)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            ctx.app.importSession.start(uris)
             onImport()
         }
     }
@@ -132,7 +125,15 @@ fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -
             .padding(horizontal = 20.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tchou", style = MaterialTheme.typography.headlineLarge, color = c.text, modifier = Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                // Noir sur fond clair, blanc sur fond sombre : l'icône prend la couleur du texte.
+                Icon(painterResource(R.drawable.ic_tchou_trait), contentDescription = null, tint = c.text, modifier = Modifier.size(40.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.app_name_full), style = MaterialTheme.typography.headlineMedium,
+                    color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             IconButton(
                 onClick = onSettings,
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
@@ -181,9 +182,9 @@ fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -
             }
         }
 
-        PrimaryButton("Importer un billet PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icon = Icons.Filled.Add)
+        PrimaryButton("Importer des billets PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icon = Icons.Filled.Add)
         Text(
-            "Ou partage le PDF depuis ton appli mail vers Tchou.",
+            "Un ou plusieurs PDF à la fois. Tu peux aussi les partager depuis ton appli mail vers Tchou.",
             fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
         )

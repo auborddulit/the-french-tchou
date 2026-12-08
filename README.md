@@ -4,13 +4,13 @@ Tchou est une petite appli Android libre pour garder ses billets de train SNCF (
 
 On importe le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, horaires, voiture, place, référence) et découpe le code Aztec pour l'afficher en grand au contrôle.
 
-## Fonctions (v0.1)
+## Fonctions
 
-- Import d'un billet PDF : bouton « Importer » ou « Partager → Tchou » depuis l'appli mail.
+- Import d'un ou plusieurs billets PDF : bouton « Importer » ou « Partager → Tchou » depuis l'appli mail. Chaque billet est vérifié et validé un par un.
 - Lecture automatique des infos, toutes modifiables avant l'enregistrement.
 - Liste des voyages à venir et passés, avec les correspondances.
 - Code du billet en plein écran, luminosité au maximum et écran maintenu allumé.
-- Ajout au calendrier.
+- Ajout au calendrier : un seul événement pour tout le voyage, correspondances comprises.
 - Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
 - Sauvegarde et restauration de tous les billets dans un fichier ZIP.
 

@@ -63,10 +63,16 @@ object PdfImporter {
     private const val SCAN_SCALE = 2.5f      // ≈ 180 dpi pour chercher le code
     private const val CODE_SIZE_PX = 1024f   // taille du code découpé
 
-    suspend fun import(context: Context, uri: Uri, displayName: String?): ImportResult = withContext(Dispatchers.IO) {
+    /** Dossier de travail des imports (vidé au début de chaque nouvel import). */
+    fun workDir(context: Context, clear: Boolean): File {
         val dir = File(context.cacheDir, "import").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val pdf = File(dir, "billet-${UUID.randomUUID()}.pdf")
+        if (clear) dir.listFiles()?.forEach { it.deleteRecursively() }
+        return dir
+    }
+
+    suspend fun import(context: Context, uri: Uri, displayName: String?, dir: File): ImportResult = withContext(Dispatchers.IO) {
+        val key = UUID.randomUUID().toString()
+        val pdf = File(dir, "billet-$key.pdf")
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 pdf.outputStream().use { input.copyTo(it) }
@@ -87,7 +93,7 @@ object PdfImporter {
                     PdfRenderer(fd).use { renderer ->
                         for (i in 0 until renderer.pageCount) {
                             val text = runCatching { extractText(doc, i + 1) }.getOrDefault("")
-                            val out = File(dir, "code-$i.png")
+                            val out = File(dir, "code-$key-$i.png")
                             // 1. Le code est souvent une image intégrée au PDF : on la lit telle quelle.
                             val code = runCatching { findEmbeddedCode(doc, i, out) }.getOrNull()
                                 // 2. Sinon (code dessiné en vectoriel, comme sur les billets OUIGO), on cherche dans la page.

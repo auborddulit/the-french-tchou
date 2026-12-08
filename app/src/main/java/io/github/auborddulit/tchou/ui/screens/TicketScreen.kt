@@ -62,6 +62,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
+import io.github.auborddulit.tchou.data.connectionWait
+import io.github.auborddulit.tchou.data.journeyOf
 import io.github.auborddulit.tchou.ui.InfoCell
 import io.github.auborddulit.tchou.ui.Pill
 import io.github.auborddulit.tchou.ui.SecondaryButton
@@ -174,7 +176,11 @@ fun TicketScreen(id: String, onBack: () -> Unit, onControl: () -> Unit, onEdit: 
 
         Spacer(Modifier.height(4.dp))
 
-        SecondaryButton("Ajouter au calendrier", onClick = { addToCalendar(ctx, t) }, icon = Icons.Outlined.CalendarMonth)
+        val journey = remember(t, tickets) { journeyOf(t, tickets) }
+        SecondaryButton(
+            if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
+            onClick = { addToCalendar(ctx, journey) }, icon = Icons.Outlined.CalendarMonth,
+        )
         if (repo.pdfFile(t) != null) {
             TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                 Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.accentText)
@@ -208,23 +214,55 @@ fun TicketScreen(id: String, onBack: () -> Unit, onControl: () -> Unit, onEdit: 
     }
 }
 
-private fun addToCalendar(ctx: Context, t: Ticket) {
-    val start = t.departure?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
-    val end = t.arrival?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
-    val description = buildList {
-        if (t.coach.isNotBlank()) add("Voiture ${t.coach}")
-        if (t.seat.isNotBlank()) add("Place ${t.seat}")
-        if (t.travelClass.isNotBlank()) add("Classe ${t.travelClass}")
-        if (t.reference.isNotBlank()) add("Réf. ${t.reference}")
-    }.joinToString(" · ")
+private val CAL_DAY = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.FRENCH)
+
+/**
+ * Un seul événement pour tout le voyage (correspondances comprises), comme le fichier
+ * calendrier de SNCF Connect : titre « Départ → Arrivée », lieu = gare de départ,
+ * et le détail de chaque train dans la description.
+ */
+private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
+    val first = journey.first()
+    val last = journey.last()
+    val start = first.departure?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
+    val end = last.arrival?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
+    val total = first.departure?.let { d -> last.arrival?.let { a -> java.time.Duration.between(d, a) } }
+
+    val description = buildString {
+        appendLine("Votre voyage")
+        appendLine("${first.from} → ${last.to}")
+        first.departure?.let { appendLine("Départ le ${it.format(CAL_DAY)}, ${Ticket.formatTime(first.depTime)}") }
+        appendLine("Arrivée à ${Ticket.formatTime(last.arrTime)}")
+        total?.let { if (!it.isNegative) appendLine("Durée : ${it.pretty()}") }
+        appendLine()
+        journey.forEachIndexed { i, leg ->
+            if (i > 0) connectionWait(journey[i - 1], leg)?.let { appendLine("Correspondance à ${leg.from} : ${it.pretty()}") }
+            appendLine("${leg.title} · ${Ticket.formatTime(leg.depTime)} ${leg.from} → ${Ticket.formatTime(leg.arrTime)} ${leg.to}")
+            val seat = buildList {
+                if (leg.coach.isNotBlank()) add("Voiture ${leg.coach}")
+                if (leg.seat.isNotBlank()) add("Place ${leg.seat}")
+                if (leg.coach.isBlank() && leg.seat.isBlank() && leg.travelClass.isNotBlank()) add("Classe ${leg.travelClass}")
+            }
+            if (seat.isNotEmpty()) appendLine("    " + seat.joinToString(" - "))
+        }
+        val refs = journey.map { it.reference }.filter { it.isNotBlank() }.distinct()
+        if (refs.isNotEmpty()) {
+            appendLine()
+            append(if (refs.size > 1) "Références : " else "Référence : ")
+            append(refs.joinToString(", "))
+        }
+    }.trim()
+
     val intent = Intent(Intent.ACTION_INSERT).apply {
         data = CalendarContract.Events.CONTENT_URI
-        putExtra(CalendarContract.Events.TITLE, "Train ${t.title} · ${t.from} → ${t.to}")
-        if (t.from.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, "Gare de ${t.from}")
+        putExtra(CalendarContract.Events.TITLE, "${first.from} → ${last.to}")
+        if (first.from.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, first.from)
         putExtra(CalendarContract.Events.DESCRIPTION, description)
         if (start != null) putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
         if (end != null) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
         putExtra(CalendarContract.Events.EVENT_TIMEZONE, Ticket.ZONE.id)
+        // Comme SNCF Connect : l'événement ne bloque pas l'agenda (« disponible »).
+        putExtra(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_FREE)
     }
     try {
         ctx.startActivity(intent)

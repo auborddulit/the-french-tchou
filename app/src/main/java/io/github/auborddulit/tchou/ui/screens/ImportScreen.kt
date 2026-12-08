@@ -36,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +56,6 @@ import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.ui.ImportState
 import io.github.auborddulit.tchou.ui.PrimaryButton
 import io.github.auborddulit.tchou.ui.SecondaryButton
-import io.github.auborddulit.tchou.ui.Segmented
 import io.github.auborddulit.tchou.ui.TicketForm
 import io.github.auborddulit.tchou.ui.TopBar
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
@@ -70,23 +68,45 @@ fun ImportScreen(onDone: (String?) -> Unit) {
     val session = ctx.app.importSession
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
 
-    BackHandler { session.cancel(); onDone(null) }
+    BackHandler { session.cancel() }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()
             .padding(horizontal = 20.dp),
     ) {
-        val count = (state as? ImportState.Ready)?.forms?.size ?: 1
+        val ready = state as? ImportState.Ready
         TopBar(
-            if (count > 1) "Nouveaux billets ($count)" else "Nouveau billet",
-            onBack = { session.cancel(); onDone(null) }, backLabel = "Annuler l'import",
-        )
+            "Nouveau billet",
+            onBack = { session.cancel() }, backLabel = "Annuler l'import",
+        ) {
+            if (ready != null && ready.items.size > 1) {
+                Text(
+                    "${ready.index + 1} sur ${ready.items.size}",
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.muted,
+                    modifier = Modifier.padding(end = 4.dp),
+                )
+            }
+        }
+        if (ready != null && ready.items.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ready.items.indices.forEach { k ->
+                    Box(
+                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
+                            .background(if (k <= ready.index) c.accent else c.border)
+                    )
+                }
+            }
+        }
 
         when (val s = state) {
-            ImportState.Idle -> LaunchedEffect(Unit) { if (!saving) onDone(null) }
+            ImportState.Idle -> LaunchedEffect(Unit) { onDone(null) }
+
+            is ImportState.Done -> LaunchedEffect(s) {
+                session.acknowledge()
+                onDone(s.savedIds.singleOrNull())
+            }
 
             is ImportState.Loading -> Column(
                 Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
@@ -94,7 +114,10 @@ fun ImportScreen(onDone: (String?) -> Unit) {
             ) {
                 CircularProgressIndicator(color = c.accent)
                 Spacer(Modifier.height(16.dp))
-                Text("Lecture du billet…", color = c.text, fontSize = 16.sp)
+                Text(
+                    if (s.total > 1) "Lecture du billet ${s.current} sur ${s.total}…" else "Lecture du billet…",
+                    color = c.text, fontSize = 16.sp,
+                )
                 s.name?.let { Text(it, color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
 
@@ -104,16 +127,22 @@ fun ImportScreen(onDone: (String?) -> Unit) {
             ) {
                 Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(48.dp), tint = c.muted)
                 Text(s.message, color = c.text, fontSize = 16.sp, textAlign = TextAlign.Center)
-                SecondaryButton("Retour", onClick = { session.cancel(); onDone(null) })
+                SecondaryButton("Retour", onClick = { session.acknowledge(); onDone(null) })
             }
 
             is ImportState.Ready -> {
-                val i = tab.coerceIn(0, s.forms.lastIndex)
-                val draft = s.result.drafts[i]
+                val item = s.current
+                val draft = item.draft
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = false),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    if (s.failedFiles.isNotEmpty() && s.index == 0) {
+                        Text(
+                            "Illisible, ignoré : " + s.failedFiles.joinToString(", "),
+                            fontSize = 13.sp, color = c.muted,
+                        )
+                    }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.accentSoft).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -129,7 +158,7 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
                             )
                             Text(
-                                listOf(s.result.displayName, if (draft.barcodePng != null) "code trouvé" else "aucun code trouvé")
+                                listOf(item.fileName, if (draft.barcodePng != null) "code trouvé" else "aucun code trouvé")
                                     .joinToString(" · "),
                                 fontSize = 13.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
@@ -151,23 +180,23 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                             fontSize = 13.sp, color = c.muted, lineHeight = 18.sp, modifier = Modifier.weight(1f),
                         )
                     }
-                    if (s.forms.size > 1) {
-                        Segmented(
-                            options = s.forms.indices.map { it to "Billet ${it + 1}" },
-                            selected = i, onSelect = { tab = it },
-                        )
-                    }
                     Text("Vérifie les infos, tout reste modifiable.", fontSize = 13.sp, color = c.muted)
-                    TicketFormFields(s.forms[i]) { session.updateForm(i, it) }
+                    TicketFormFields(s.forms[s.index]) { session.updateForm(it) }
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SecondaryButton("Annuler", onClick = { session.cancel(); onDone(null) }, modifier = Modifier.weight(1f))
+                    SecondaryButton(
+                        if (s.items.size > 1) "Passer ce billet" else "Annuler",
+                        onClick = { if (s.items.size > 1) session.skip() else session.cancel() },
+                        modifier = Modifier.weight(1f),
+                    )
                     PrimaryButton(
-                        if (s.forms.size > 1) "Tout enregistrer" else "Enregistrer",
+                        if (s.isLast) "Enregistrer" else "Enregistrer · suivant",
                         enabled = !saving,
                         onClick = {
                             saving = true
-                            scope.launch { onDone(session.saveAll()) }
+                            scope.launch {
+                                try { session.saveCurrent() } finally { saving = false }
+                            }
                         },
                         modifier = Modifier.weight(1f).height(52.dp),
                     )
