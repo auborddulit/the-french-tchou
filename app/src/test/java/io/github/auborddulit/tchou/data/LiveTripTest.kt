@@ -1,0 +1,169 @@
+package io.github.auborddulit.tchou.data
+
+import io.github.auborddulit.tchou.net.RealtimeInfo
+import io.github.auborddulit.tchou.net.StopUpdate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+class LiveTripTest {
+    private val t = Ticket(id = "a", date = "2026-12-08", departureTime = "10:00", arrivalTime = "12:00", from = "Gare A", to = "Gare B")
+    private fun at(s: String) = LocalDateTime.parse(if (s.length <= 5) "2026-12-08T$s" else s)
+    private fun time(s: String) = LocalTime.parse(s)
+
+    private fun rt(
+        depTo: String? = null, arrTo: String? = null, cancelled: Boolean = false, known: Boolean = true,
+    ) = RealtimeInfo(
+        disrupted = cancelled || depTo != null || arrTo != null, cancelled = cancelled, message = null, cause = null,
+        stops = listOfNotNull(
+            depTo?.let { StopUpdate("Gare A", "x", null, time("10:00"), null, time(it), false) },
+            arrTo?.let { StopUpdate("Gare B", "y", time("12:00"), null, time(it), null, false) },
+        ),
+        known = known,
+    )
+
+    // ---------------------------------------------------------------- lecture du temps réel
+
+    @Test fun sansInformation() {
+        assertNull(LiveTrip.of(t, null))
+        assertNull(LiveTrip.of(t, rt(known = false)))
+    }
+
+    @Test fun aLHeure() {
+        val l = LiveTrip.of(t, rt())!!
+        assertTrue(l.onTime)
+        assertEquals(at("10:00"), l.departure)
+        assertEquals(at("12:00"), l.arrival)
+    }
+
+    @Test fun retard() {
+        val l = LiveTrip.of(t, rt(depTo = "10:05", arrTo = "12:07"))!!
+        assertFalse(l.onTime)
+        assertEquals(7, l.delayMinutes)
+        assertEquals(at("10:05"), l.departure)
+        assertEquals(at("12:07"), l.arrival)
+    }
+
+    @Test fun retardAuDepartSeulementSePropageALArrivee() {
+        val l = LiveTrip.of(t, rt(depTo = "10:20"))!!
+        assertEquals(20, l.delayMinutes)
+        assertEquals(at("12:20"), l.arrival)
+    }
+
+    @Test fun retardQuiFranchitMinuit() {
+        val n = t.copy(departureTime = "23:50", arrivalTime = "01:30")
+        val r = RealtimeInfo(true, false, null, null, listOf(StopUpdate("Gare A", "x", null, time("23:50"), null, time("00:05"), false)))
+        val l = LiveTrip.of(n, r)!!
+        assertEquals(15, l.delayMinutes)
+        assertEquals(LocalDateTime.parse("2026-12-09T00:05"), l.departure)
+        assertEquals(LocalDateTime.parse("2026-12-09T01:45"), l.arrival)
+    }
+
+    @Test fun supprime() {
+        val l = LiveTrip.of(t, rt(cancelled = true))!!
+        assertTrue(l.cancelled)
+        assertFalse(l.onTime)
+    }
+
+    // ---------------------------------------------------------------- fenêtre d'actualisation
+
+    private fun window(ticket: Ticket, s: String, live: LiveTrip? = null) = LiveTrip.shouldRefresh(ticket, at(s), live)
+
+    @Test fun veille() = assertFalse(window(t, "2026-12-07T23:59:59"))
+    @Test fun jourMemeAvant4h() = assertFalse(window(t, "03:59"))
+    @Test fun a4h() = assertTrue(window(t, "04:00"))
+    @Test fun jourMemeAvantLeDepart() = assertTrue(window(t, "09:30"))
+    @Test fun pendantLeTrajet() = assertTrue(window(t, "11:00"))
+    @Test fun alArriveePrevue() = assertTrue(window(t, "12:00"))
+    @Test fun apresLArriveePrevueSansInformation() = assertFalse(window(t, "12:01"))
+    @Test fun lendemain() = assertFalse(window(t, "2026-12-09T08:00"))
+
+    @Test fun trainDe4h30() {
+        val n = t.copy(departureTime = "04:30", arrivalTime = "06:30")
+        assertFalse(window(n, "03:29"))
+        assertTrue(window(n, "03:30"))
+        assertTrue(window(n, "04:00"))
+    }
+
+    @Test fun trainDe5hCommenceA4h() {
+        val n = t.copy(departureTime = "05:00", arrivalTime = "07:00")
+        assertFalse(window(n, "03:59"))
+        assertTrue(window(n, "04:00"))
+    }
+
+    @Test fun apresLArriveePrevueMaisAvantLArriveeReelle() {
+        val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
+        assertTrue(window(t, "12:10", l))
+        assertTrue(window(t, "12:15", l))
+    }
+
+    @Test fun apresLArriveeReelle() {
+        val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
+        assertFalse(window(t, "12:16", l))
+    }
+
+    @Test fun trainSupprimeNeDureQueJusquAL_ArriveePrevue() {
+        val l = LiveTrip.of(t, rt(cancelled = true))!!
+        assertTrue(window(t, "09:00", l))
+        assertFalse(window(t, "12:01", l))
+    }
+
+    @Test fun billetSansHeure() = assertFalse(window(t.copy(departureTime = "", arrivalTime = ""), "09:00"))
+
+    @Test fun voyageApresMinuit() {
+        val n = t.copy(departureTime = "23:30", arrivalTime = "00:40")
+        assertTrue(window(n, "2026-12-09T00:20"))
+        assertFalse(window(n, "2026-12-09T00:41"))
+    }
+
+    // ---------------------------------------------------------------- mise en avant et « Passés »
+
+    @Test fun compteAReboursSuitLHeureReelle() {
+        val l = LiveTrip.of(t, rt(depTo = "10:20", arrTo = "12:20"))!!
+        assertNull(TripHighlight.of(t, at("09:15"), l))
+        assertEquals("Départ dans 45 min", TripHighlight.of(t, at("09:35"), l)?.label)
+        assertEquals("Départ dans 10 min", TripHighlight.of(t, at("10:10"), l)?.label)
+        // Sans temps réel, la carte garde les horaires du billet.
+        assertEquals("En cours", TripHighlight.of(t, at("10:10"))?.label)
+    }
+
+    @Test fun enCoursJusquALArriveeReelle() {
+        val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
+        assertEquals("Départ dans 5 min", TripHighlight.of(t, at("10:05"), l)?.label)
+        assertEquals("En cours", TripHighlight.of(t, at("12:10"), l)?.label)
+        assertNull(TripHighlight.of(t, at("12:16"), l))
+    }
+
+    @Test fun supprimeSansCompteARebours() {
+        val l = LiveTrip.of(t, rt(cancelled = true))!!
+        assertNull(TripHighlight.of(t, at("09:30"), l))
+        assertNull(TripHighlight.of(t, at("10:30"), l))
+    }
+
+    @Test fun unTrainSupprimeNePrendPasLaPlaceDuSuivant() {
+        val a = t.copy(id = "a", departureTime = "09:30", arrivalTime = "10:30")
+        val b = t.copy(id = "b", departureTime = "10:00", arrivalTime = "11:00")
+        val lives = mapOf("a" to LiveTrip.of(a, rt(cancelled = true))!!)
+        val f = TripHighlight.featured(listOf(listOf(a), listOf(b)), at("09:40")) { lives[it.id] }
+        assertNotNull(f)
+        assertEquals(1, f!!.first)
+    }
+
+    @Test fun trainEnRetardPasseDansPassesApresSonArriveeReelle() {
+        val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
+        assertFalse(t.isPast(at("12:10"), l))
+        assertTrue(t.isPast(at("12:16"), l))
+        assertTrue(t.isPast(at("12:10"), null))
+    }
+
+    @Test fun trainSupprimePasseDansPassesApresSonArriveePrevue() {
+        val l = LiveTrip.of(t, rt(cancelled = true))!!
+        assertFalse(t.isPast(at("11:59"), l))
+        assertTrue(t.isPast(at("12:01"), l))
+    }
+}

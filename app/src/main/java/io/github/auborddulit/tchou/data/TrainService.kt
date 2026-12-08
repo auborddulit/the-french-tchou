@@ -188,6 +188,25 @@ class TrainService(
         return info
     }
 
+    private val _live = MutableStateFlow<Map<String, RealtimeInfo>>(emptyMap())
+
+    /** Dernier temps réel connu des trains du jour, par billet, pour l'accueil. */
+    val live: StateFlow<Map<String, RealtimeInfo>> = _live.asStateFlow()
+
+    /**
+     * Accueil : actualise le temps réel des billets dont la fenêtre est ouverte à [now] (voir [LiveTrip.shouldRefresh]).
+     * Aucune requête un jour sans voyage. Même cache de 2 minutes que l'écran du billet. Sans réseau ni
+     * information, le dernier temps réel connu est gardé, sans message.
+     */
+    suspend fun refreshHome(list: List<Ticket>, now: LocalDateTime) {
+        if (source() == null) return
+        for (t in list) {
+            if (!LiveTrip.shouldRefresh(t, now, LiveTrip.of(t, _live.value[t.id]))) continue
+            val info = runCatching { realtime(t) }.getOrNull() ?: continue
+            _live.update { it + (t.id to info) }
+        }
+    }
+
     // ------------------------------------------------------------------ gares
 
     /**

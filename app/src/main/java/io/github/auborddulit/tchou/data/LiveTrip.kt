@@ -1,0 +1,74 @@
+package io.github.auborddulit.tchou.data
+
+import io.github.auborddulit.tchou.net.RealtimeInfo
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/**
+ * Ce que le temps réel dit d'un train de l'accueil : supprimé, ou heures réelles de départ et d'arrivée
+ * (égales aux heures du billet quand le train est à l'heure).
+ */
+data class LiveTrip(
+    val cancelled: Boolean,
+    val departure: LocalDateTime,
+    val arrival: LocalDateTime,
+    /** Retard en minutes, 0 si le train est à l'heure (ou en avance). */
+    val delayMinutes: Long,
+) {
+    val onTime: Boolean get() = !cancelled && delayMinutes <= 0
+
+    companion object {
+        /** Heure du jour [x] placée le jour le plus proche de [planned] (gère le passage de minuit). */
+        private fun near(x: LocalTime, planned: LocalDateTime): LocalDateTime {
+            val same = LocalDateTime.of(planned.toLocalDate(), x)
+            return listOf(same.minusDays(1), same, same.plusDays(1)).minBy { Duration.between(it, planned).abs() }
+        }
+
+        /**
+         * Ce que dit [rt] du train du billet [t] ; null si la source n'a pas d'information
+         * (ou si le billet n'a pas d'heure de départ) : la carte reste alors celle des horaires du billet.
+         */
+        fun of(t: Ticket, rt: RealtimeInfo?): LiveTrip? {
+            if (rt == null || !rt.known || t.depTime == null) return null
+            val dep = t.departure ?: return null
+            val arr = t.arrival ?: dep
+            if (rt.cancelled) return LiveTrip(true, dep, arr, 0)
+            // Même lecture que l'écran du billet : l'arrêt de montée, puis l'arrêt de descente.
+            val depReal = rt.updateFor(t.from)?.newDeparture?.let { near(it, dep) }
+            val delay = depReal?.let { Duration.between(dep, it).toMinutes() }?.coerceAtLeast(0) ?: 0
+            val arrReal = rt.updateFor(t.to)?.newArrival?.let { near(it, arr) } ?: arr.plusMinutes(delay)
+            val arrDelay = Duration.between(arr, arrReal).toMinutes().coerceAtLeast(0)
+            return LiveTrip(
+                cancelled = false,
+                departure = if (delay > 0) dep.plusMinutes(delay) else dep,
+                arrival = if (arrDelay > 0) arr.plusMinutes(arrDelay) else arr,
+                delayMinutes = maxOf(delay, arrDelay),
+            )
+        }
+
+        /** Heure de début de l'actualisation les jours de voyage (heure de Paris). */
+        val MORNING: LocalTime = LocalTime.of(4, 0)
+        private val EARLY_TRAIN: LocalTime = LocalTime.of(5, 0)
+
+        /**
+         * L'accueil doit-il actualiser le temps réel du billet [t] à [now] ?
+         * Le jour du voyage à partir de 4 h (1 h avant le départ pour un train qui part avant 5 h),
+         * jusqu'à l'arrivée réelle de [live] (à défaut, l'arrivée prévue). Jamais un autre jour.
+         */
+        fun shouldRefresh(t: Ticket, now: LocalDateTime, live: LiveTrip? = null): Boolean {
+            val dep = t.departure ?: return false
+            if (t.depTime == null) return false
+            val start = if (t.depTime!!.isBefore(EARLY_TRAIN)) dep.minus(TripHighlight.ADVANCE) else dep.toLocalDate().atTime(MORNING)
+            val planned = t.arrival ?: dep
+            val end = if (live != null && !live.cancelled) maxOf(live.arrival, planned) else planned
+            return !now.isBefore(start) && !now.isAfter(end)
+        }
+    }
+}
+
+/** Le billet est-il passé à [now] ? Un train en retard ne l'est qu'après son arrivée réelle. */
+fun Ticket.isPast(now: LocalDateTime, live: LiveTrip?): Boolean {
+    val end = if (live != null && !live.cancelled) maxOf(live.arrival, arrival ?: return false) else arrival ?: return false
+    return end.isBefore(now)
+}

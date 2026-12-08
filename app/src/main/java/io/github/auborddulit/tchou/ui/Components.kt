@@ -72,6 +72,8 @@ fun TCard(
     radius: Dp = 18.dp,
     borderWidth: Dp = 1.dp,
     accentBorder: Boolean = false,
+    /** Contour de 2 dp d'une autre couleur que l'accent (ex. train supprimé). */
+    warnBorder: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalTchou.current
@@ -80,7 +82,13 @@ fun TCard(
         modifier
             .clip(shape)
             .background(c.surface)
-            .border(BorderStroke(if (accentBorder) 2.dp else borderWidth, if (accentBorder) c.accent else c.border), shape)
+            .border(
+                BorderStroke(
+                    if (accentBorder || warnBorder) 2.dp else borderWidth,
+                    if (warnBorder) c.late else if (accentBorder) c.accent else c.border,
+                ),
+                shape,
+            )
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
