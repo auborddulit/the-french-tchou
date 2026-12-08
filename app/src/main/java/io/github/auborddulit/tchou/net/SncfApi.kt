@@ -103,7 +103,8 @@ class SncfApi(private val token: String) {
         val conn = URL(BASE + path + if (q.isEmpty()) "" else "?$q").openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 20_000
-        conn.setRequestProperty("Authorization", token)
+        // Authentification « basique » demandée par la SNCF : la clé comme identifiant, sans mot de passe.
+        conn.setRequestProperty("Authorization", "Basic " + java.util.Base64.getEncoder().encodeToString("$token:".toByteArray()))
         conn.setRequestProperty("Accept", "application/json")
         try {
             val code = conn.responseCode
