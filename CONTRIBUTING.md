@@ -1,0 +1,42 @@
+# Contribuer à The French Tchou
+
+Merci de ton intérêt ! Ce document dit dans quel esprit l'appli est faite, et comment on y travaille.
+
+## L'esprit
+
+1. **Le billet d'abord.** Tchou sert à présenter un code au contrôle, hors ligne, sans échec. Les horaires et le temps réel sont un plus : ils ne doivent jamais gêner l'affichage du billet.
+2. **Rien ne sort du téléphone.** Pas de compte, pas de service Google, pas de mesure d'audience. Toute nouvelle connexion réseau se justifie dans son ticket et s'écrit dans l'écran « À propos » et dans le README.
+3. **Petite et lisible.** Peu de dépendances, pas d'architecture lourde. Tchou n'achète pas, n'échange pas et ne gère pas de compte : ce n'est pas un remplaçant de SNCF Connect.
+4. **Honnête sur ses limites.** Une position est « estimée », des horaires sont « indicatifs », et l'appli n'est pas officielle.
+5. **En français, simplement.** Textes courts, tutoiement, pas de jargon.
+
+## La direction
+
+- **Fiable pour les proches** : chaque modification est compilée et testée, l'import est testé sur un jeu de billets, aucun billet courant n'échoue.
+- **Solide** : les chantiers techniques de fond, un par un.
+- **Ouverte à tous (1.0)** : F-Droid, accessibilité.
+
+Les nouvelles fonctions passent après la fiabilité.
+
+## Comment on travaille
+
+- **Un ticket par modification.** Il dit le besoin, le critère d'acceptation et la façon de vérifier.
+- **Une pull request par ticket**, qui le ferme (`Ferme #12`). Elle est compilée et testée automatiquement ; elle dit ce qui a été vérifié et ce qui ne l'a pas été.
+- **Le numéro de version augmente** (`versionCode` et `versionName` dans `app/build.gradle.kts`) à chaque pull request qui change l'appli.
+- **Des tests** pour ce qui peut se tester sans téléphone : lecture des billets, calculs d'horaires, formats de données.
+
+## Jamais de vrai billet dans le dépôt
+
+Le dépôt est public. Un billet contient un nom, une référence de dossier et un code qui donne accès au voyage.
+
+- Ne joins **jamais** un vrai PDF ni une capture d'écran d'un vrai billet à un ticket ou à une pull request.
+- Pour signaler un billet mal lu, décris le type de billet (OUIGO, TGV INOUI, TER, Intercités…), où il a été acheté, et ce qui est mal lu.
+- Dans les tests, les noms, références et codes sont remplacés par des données fictives.
+
+## Compiler
+
+Voir le [README](README.md#compiler-soi-même). Compilée hors du dépôt officiel, l'appli est une appli d'essai qui s'installe à côté de la vraie.
+
+## Licence
+
+En contribuant, tu acceptes que ta contribution soit publiée sous la licence du projet, GPL-3.0 ou ultérieure.
