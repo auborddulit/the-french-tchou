@@ -11,6 +11,7 @@ jobs:
   echantillons:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Telecharger et resumer
         shell: bash
         run: |
