@@ -30,7 +30,7 @@ Deux sources au choix, dans les Réglages :
 
 Télécharge le fichier `.apk` de la [dernière version](../../releases/tag/derniere-version) depuis ton téléphone et ouvre-le. Android te demandera d'autoriser l'installation depuis ton navigateur ou ton gestionnaire de fichiers.
 
-Chaque modification du code compile automatiquement un nouvel APK (voir l'onglet *Actions*), qui remplace la dernière version.
+Chaque pull request est compilée et testée avant fusion. Une fois fusionnée, la modification compile automatiquement un nouvel APK (voir l'onglet *Actions*), qui remplace la dernière version.
 
 ## Vie privée
 
