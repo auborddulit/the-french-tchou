@@ -88,6 +88,7 @@ jobs:
           for e in list(f.entity)[:4]:
               out.write(str(e)[:2500] + "\n-----\n")
           PY
+          python3 ../valide.py > valide.txt 2>&1 || true
           rm -rf g gtfs.zip *.raw
 
       - name: Publier (branche echantillons)
