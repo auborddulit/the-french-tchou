@@ -25,6 +25,15 @@ Les nouvelles fonctions passent après la fiabilité.
 - **Le numéro de version augmente** (`versionCode` et `versionName` dans `app/build.gradle.kts`) à chaque pull request qui change l'appli.
 - **Des tests** pour ce qui peut se tester sans téléphone : lecture des billets, calculs d'horaires, formats de données.
 
+### Questions et réponses dans le ticket
+
+Quand la conversation qui traite un ticket a des questions, elles sont posées et tranchées dans le ticket lui-même, pour que la décision reste écrite au même endroit que le besoin.
+
+- Avant de modifier quoi que ce soit, si le ticket laisse une question ouverte, la conversation la pose en commentaire du ticket : ce qui est déjà couvert, ce qui manque, la proposition, puis des questions numérotées, chacune avec ses choix possibles et le choix recommandé. Elle ne modifie rien en attendant.
+- Les réponses sont données en commentaire du ticket, sous le titre « Réponses du pilotage ».
+- La conversation n'est pas prévenue d'un nouveau commentaire : elle relit le ticket et ses commentaires quand on lui dit que les réponses y sont, et avant d'ouvrir la pull request.
+- Une réponse qui change le besoin est reportée dans la description du ticket.
+
 ## Jamais de vrai billet dans le dépôt
 
 Le dépôt est public. Un billet contient un nom, une référence de dossier et un code qui donne accès au voyage.
