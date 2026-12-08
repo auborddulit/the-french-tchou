@@ -1,6 +1,7 @@
 package io.github.auborddulit.tchou.ui
 
 import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.pdf.ParsedTicket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,5 +40,31 @@ class TicketFormTest {
         val back = TicketForm.from(t)
         assertEquals("08/12/2026", back.date)
         assertEquals("14h05", back.departureTime)
+    }
+
+    @Test
+    fun pdfNonReconnuEnregistrableCompleteEtRouvert() {
+        // Brouillon d'un PDF non reconnu : rien n'a été lu.
+        val form = TicketForm.from(ParsedTicket())
+        assertTrue(form.valid)
+        val base = Ticket(id = "x", pdfFile = "billet.pdf")
+        // Enregistré tel quel : le PDF d'origine reste lié au billet.
+        assertEquals("billet.pdf", form.toTicket(base).pdfFile)
+        // Complété à la main, puis rouvert pour modification.
+        val saisi = form.copy(from = "Ville A", to = "Ville B", date = "08/12/2026", departureTime = "14h05", reference = "zz99zz")
+        assertTrue(saisi.valid)
+        val rouvert = TicketForm.from(saisi.toTicket(base))
+        assertEquals("Ville A", rouvert.from)
+        assertEquals("08/12/2026", rouvert.date)
+        assertEquals("14h05", rouvert.departureTime)
+        assertEquals("ZZ99ZZ", rouvert.reference)
+        assertEquals("billet.pdf", saisi.toTicket(base).pdfFile)
+    }
+
+    @Test
+    fun signalementSansEnvoiNiBillet() {
+        assertEquals("https://github.com/auborddulit/the-french-tchou/issues/new/choose", FormatReport.URL)
+        assertTrue(FormatReport.ADVICE.contains("Ne joins jamais"))
+        assertTrue(FormatReport.ADVICE.contains("Rien n'est envoyé"))
     }
 }

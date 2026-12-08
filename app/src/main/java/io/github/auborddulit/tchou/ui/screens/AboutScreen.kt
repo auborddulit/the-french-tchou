@@ -32,6 +32,7 @@ import io.github.auborddulit.tchou.BuildConfig
 import io.github.auborddulit.tchou.ui.SectionLabel
 import io.github.auborddulit.tchou.ui.TCard
 import io.github.auborddulit.tchou.ui.TopBar
+import io.github.auborddulit.tchou.ui.FormatReport
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 
 private const val SOURCE_URL = "https://github.com/auborddulit/the-french-tchou"
@@ -73,6 +74,8 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             Divider()
             AboutLink("Code source") { open(SOURCE_URL) }
+            Divider()
+            AboutLink(FormatReport.LINK_LABEL) { open(FormatReport.URL) }
             Divider()
             AboutLink("Texte de la licence GPL-3.0") { open(LICENCE_URL) }
         }
