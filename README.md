@@ -61,6 +61,10 @@ Compilée ailleurs (sur ton ordinateur, dans une copie du dépôt), l'appli est 
 
 Il faut un JDK 17 et le SDK Android (API 35).
 
+## Contribuer
+
+L'esprit du projet et les règles de travail sont dans [CONTRIBUTING.md](CONTRIBUTING.md). Toute modification passe par un ticket. Ne joins jamais un vrai billet à un ticket : le dépôt est public.
+
 ## Licence
 
 GPL-3.0 ou ultérieure, voir [LICENSE](LICENSE).
