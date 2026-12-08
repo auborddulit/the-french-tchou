@@ -1,4 +1,4 @@
-Ferme #
+Closes #
 
 ## Ce qui change
 

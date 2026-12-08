@@ -4,7 +4,7 @@ La consigne est en général « Traite le ticket n° N ». Pour cela :
 
 1. **Lire d'abord** `CONTRIBUTING.md` et le ticket (besoin, critère d'acceptation, façon de vérifier).
 2. **Ne faire que ce que le ticket demande.** Si quelque chose manque, est ambigu ou dépasse le ticket, s'arrêter et le dire avant d'aller plus loin.
-3. **Une pull request par ticket**, qui le ferme (`Ferme #N`), avec le modèle de PR : ce qui a été testé, ce qui n'a pas été vérifié.
+3. **Une pull request par ticket**, qui le ferme (`Closes #N`, le mot-clé reste en anglais pour que GitHub ferme le ticket), avec le modèle de PR : ce qui a été testé, ce qui n'a pas été vérifié.
 4. **Si l'appli change**, augmenter `versionCode` et `versionName` dans `app/build.gradle.kts`.
 5. **Surveiller la vérification de la PR** (« Vérifier la pull request ») jusqu'au vert ; corriger si elle échoue.
 

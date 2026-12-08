@@ -21,7 +21,7 @@ Les nouvelles fonctions passent après la fiabilité.
 ## Comment on travaille
 
 - **Un ticket par modification.** Il dit le besoin, le critère d'acceptation et la façon de vérifier.
-- **Une pull request par ticket**, qui le ferme (`Ferme #12`). Elle est compilée et testée automatiquement ; elle dit ce qui a été vérifié et ce qui ne l'a pas été.
+- **Une pull request par ticket**, qui le ferme (`Closes #12`). Le mot-clé reste en anglais : GitHub ne ferme le ticket qu'avec `Closes`, `Fixes` ou `Resolves`. Elle est compilée et testée automatiquement ; elle dit ce qui a été vérifié et ce qui ne l'a pas été.
 - **Le numéro de version augmente** (`versionCode` et `versionName` dans `app/build.gradle.kts`) à chaque pull request qui change l'appli.
 - **Des tests** pour ce qui peut se tester sans téléphone : lecture des billets, calculs d'horaires, formats de données.
 
