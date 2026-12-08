@@ -62,6 +62,32 @@ jobs:
           sx = open('sncf-siri-lite-situation-exchange.raw', 'rb').read()
           open('siri-sx-echantillon.txt', 'w').write(sx[:5000].decode('utf-8', 'replace'))
           PY
+          cp sncf-gtfs-rt-trip-updates.raw trip-updates.pb
+          pip install -q gtfs-realtime-bindings protobuf
+          python3 - <<'PY'
+          from google.transit import gtfs_realtime_pb2
+          import csv
+          f = gtfs_realtime_pb2.FeedMessage()
+          f.ParseFromString(open('trip-updates.pb','rb').read())
+          out = open('rt-resume.txt','w')
+          out.write(f"entites: {len(f.entity)}\nheader: {f.header}\n")
+          static = set()
+          for r in csv.DictReader(open('g/trips.txt', encoding='utf-8-sig')):
+              static.add(r['trip_id'])
+          match = 0; withseq = 0; withstop = 0; withdelay = 0; withtime = 0; canceled = 0
+          for e in f.entity:
+              tu = e.trip_update
+              if tu.trip.trip_id in static: match += 1
+              if tu.trip.schedule_relationship == 3: canceled += 1
+              for s in tu.stop_time_update:
+                  if s.HasField('stop_sequence'): withseq += 1
+                  if s.stop_id: withstop += 1
+                  if s.departure.HasField('delay') or s.arrival.HasField('delay'): withdelay += 1
+                  if s.departure.HasField('time') or s.arrival.HasField('time'): withtime += 1
+          out.write(f"trip_id trouves dans trips.txt: {match}\nannules: {canceled}\nstu avec seq {withseq}, stop_id {withstop}, delay {withdelay}, time {withtime}\n\n")
+          for e in list(f.entity)[:4]:
+              out.write(str(e)[:2500] + "\n-----\n")
+          PY
           rm -rf g gtfs.zip *.raw
 
       - name: Publier (branche echantillons)
