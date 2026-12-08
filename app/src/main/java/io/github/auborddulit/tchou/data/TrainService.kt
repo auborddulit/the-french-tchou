@@ -34,7 +34,7 @@ class TrainService(private val settings: SettingsRepository, private val tickets
         val api = api() ?: return false
         val date = t.localDate ?: return false
         if (t.trainNumber.isBlank()) return false
-        val run = api.trainStops(t.trainNumber, date, t.from, t.to) ?: return false
+        val run = api.trainStops(t.trainNumber, date, t.from, t.to, t.depTime) ?: return false
         if (run.isEmpty()) return false
         val fresh = tickets.get(ticketId) ?: return false
         tickets.save(
@@ -57,7 +57,7 @@ class TrainService(private val settings: SettingsRepository, private val tickets
         val key = "${t.trainNumber}-$date"
         val cached = realtimeCache[key]
         if (!force && cached != null && Duration.between(cached.fetchedAt, LocalDateTime.now()).toMinutes() < 2) return cached
-        val info = api.realtime(t.trainNumber, date)
+        val info = api.realtime(t.trainNumber, date, t.from, t.depTime) ?: return null
         realtimeCache[key] = info
         return info
     }

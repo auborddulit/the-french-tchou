@@ -141,62 +141,135 @@ class SncfApi(private val token: String) {
         )
     }
 
-    private fun trainParams(number: String, date: LocalDate, freshness: String) = mapOf(
-        "headsign" to number,
-        "since" to date.atStartOfDay().format(DT),
-        "until" to date.atTime(23, 59, 59).format(DT),
-        "data_freshness" to freshness,
-        "depth" to "2",
-        "count" to "10",
-    )
+    // Depuis le 24 novembre 2026, l'API SNCF est alimentée en NeTEx / SIRI : les identifiants
+    // de gare ont changé, /places répond 401, « headsign » contient la destination (et non plus
+    // le numéro), et commercial_mode vaut souvent « Train ». On retrouve donc un train par les
+    // départs de sa gare de montée, en comparant son numéro (trip_short_name).
+
+    private val stationCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Identifiant SNCF (stop_area) d'une gare à partir de son nom. */
+    suspend fun stationId(name: String): String? {
+        stationCache[name]?.let { return it }
+        val hits = searchStation(name)
+        val best = hits.firstOrNull { sameStation(it.name, name) } ?: hits.firstOrNull() ?: return null
+        stationCache[name] = best.id
+        return best.id
+    }
+
+    private fun numberOf(di: JsonObject?): String =
+        di?.s("trip_short_name") ?: di?.s("headsign")?.takeIf { h -> h.all { it.isDigit() } } ?: ""
+
+    /** Libellé du train : réseau (OUIGO, TER…) si connu, sinon déduit du mode. */
+    private fun modeOf(di: JsonObject): String {
+        val commercial = di.s("commercial_mode")
+        val network = di.s("network")
+        val physical = di.s("physical_mode").orEmpty()
+        return when {
+            commercial != null && !commercial.equals("Train", true) -> commercial
+            network != null && !network.equals("SNCF", true) && network.length <= 20 -> network
+            physical.contains("LongDistance", true) || physical.contains("Grande", true) -> "TGV"
+            physical.contains("Coach", true) || physical.contains("Car", true) -> "Car"
+            physical.contains("Local", true) || physical.contains("Regional", true) || physical.contains("TER", true) -> "TER"
+            else -> commercial ?: "Train"
+        }
+    }
+
+    /** Le départ du train [number] dans les départs de [stationId] autour de [around]. */
+    private suspend fun findDeparture(stationId: String, number: String, around: LocalDateTime, realtime: Boolean): Pair<JsonObject, JsonObject>? {
+        val root = get(
+            "stop_areas/${enc(stationId)}/departures",
+            mapOf(
+                "from_datetime" to around.minusMinutes(90).format(DT),
+                "duration" to "${4 * 3600}",
+                "count" to "100",
+                "data_freshness" to if (realtime) "realtime" else "base_schedule",
+                "depth" to "2",
+            ),
+        )
+        val dep = root.a("departures").firstOrNull { numberOf(it.o("display_informations")) == number } ?: return null
+        return dep to root
+    }
+
+    private fun vjIdOf(item: JsonObject): String? =
+        item.a("links").firstOrNull { it.s("type") == "vehicle_journey" }?.s("id")
 
     /**
-     * Les arrêts prévus du train [number] le [date]. Parmi les trains qui portent ce numéro,
-     * on garde celui qui dessert [from] puis [to].
+     * Les arrêts prévus du train [number] le [date], qui part de [from] à [departure].
+     * Repli sur l'ancienne méthode (filtre par numéro) si la gare ou le train n'est pas trouvé.
      */
-    suspend fun trainStops(number: String, date: LocalDate, from: String, to: String): List<RunStop>? {
-        val vjs = get("vehicle_journeys", trainParams(number, date, "base_schedule")).a("vehicle_journeys")
+    suspend fun trainStops(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): List<RunStop>? {
+        val sid = stationId(from)
+        if (sid != null) {
+            val found = findDeparture(sid, number, date.atTime(departure ?: LocalTime.NOON), realtime = false)
+            val vjId = found?.first?.let { vjIdOf(it) }
+            if (vjId != null) {
+                val vj = get("vehicle_journeys/${enc(vjId)}", mapOf("depth" to "2")).a("vehicle_journeys").firstOrNull()
+                val stops = vj?.let { parseStops(it) }.orEmpty()
+                if (stops.isNotEmpty()) return stops
+            }
+        }
+        // Ancien format : « headsign » = numéro du train.
+        val vjs = get(
+            "vehicle_journeys",
+            mapOf(
+                "headsign" to number,
+                "since" to date.atStartOfDay().format(DT), "until" to date.atTime(23, 59, 59).format(DT),
+                "data_freshness" to "base_schedule", "depth" to "2", "count" to "10",
+            ),
+        ).a("vehicle_journeys")
         val runs = vjs.map { parseStops(it) }.filter { it.isNotEmpty() }
         fun serves(run: List<RunStop>): Boolean {
             val i = run.indexOfFirst { sameStation(it.name, from) }
             val j = run.indexOfLast { sameStation(it.name, to) }
             return i >= 0 && j > i
         }
-        return runs.firstOrNull { serves(it) } ?: runs.firstOrNull()
+        return runs.firstOrNull { serves(it) }
     }
 
-    /** Retards, suppressions et messages du train [number] le [date]. */
-    suspend fun realtime(number: String, date: LocalDate): RealtimeInfo {
-        val root = get("vehicle_journeys", trainParams(number, date, "realtime"))
-        val disruptions = root.a("disruptions").filter { (it.s("status") ?: "active") != "past" }
-        if (disruptions.isEmpty()) return RealtimeInfo(false, false, null, null, emptyList())
+    /** Retards, suppressions et messages du train [number], qui part de [from] le [date] à [departure]. */
+    suspend fun realtime(number: String, date: LocalDate, from: String, departure: LocalTime?): RealtimeInfo? {
+        val sid = stationId(from) ?: return null
+        val (dep, root) = findDeparture(sid, number, date.atTime(departure ?: LocalTime.NOON), realtime = true) ?: return null
+        val vjId = vjIdOf(dep)
+        val sdt = dep.o("stop_date_time")
+        val base = parseDateTime(sdt?.s("base_departure_date_time"))
+        val now = parseDateTime(sdt?.s("departure_date_time"))
 
+        val mine = root.a("disruptions").filter { d ->
+            (d.s("status") ?: "active") != "past" && d.a("impacted_objects").any { io ->
+                val p = io.o("pt_object")
+                p?.s("id") == vjId || p?.o("trip")?.s("name") == number || p?.s("name") == number
+            }
+        }
         var cancelled = false
         var message: String? = null
         var cause: String? = null
         val updates = mutableListOf<StopUpdate>()
-        for (d in disruptions) {
-            val effect = d.o("severity")?.s("effect").orEmpty()
-            if (effect == "NO_SERVICE") cancelled = true
+        for (d in mine) {
+            if (d.o("severity")?.s("effect") == "NO_SERVICE") cancelled = true
             if (message == null) message = d.a("messages").firstNotNullOfOrNull { it.s("text") }
-            for (io in d.a("impacted_objects")) {
-                for (st in io.a("impacted_stops")) {
-                    val sp = st.o("stop_point")
-                    if (cause == null) cause = st.s("cause")
-                    updates += StopUpdate(
-                        name = cleanName(sp?.o("stop_area")?.s("name") ?: sp?.s("name") ?: "?"),
-                        stationId = sp?.o("stop_area")?.s("id").orEmpty(),
-                        baseArrival = parseTime(st.s("base_arrival_time")),
-                        baseDeparture = parseTime(st.s("base_departure_time")),
-                        newArrival = parseTime(st.s("amended_arrival_time")),
-                        newDeparture = parseTime(st.s("amended_departure_time")),
-                        deleted = st.s("departure_status") == "deleted" || st.s("arrival_status") == "deleted" ||
-                            st.s("stop_time_effect") == "deleted",
-                    )
-                }
+            for (io in d.a("impacted_objects")) for (st in io.a("impacted_stops")) {
+                val sp = st.o("stop_point")
+                if (cause == null) cause = st.s("cause")
+                updates += StopUpdate(
+                    name = cleanName(sp?.o("stop_area")?.s("name") ?: sp?.s("name") ?: "?"),
+                    stationId = sp?.o("stop_area")?.s("id").orEmpty(),
+                    baseArrival = parseTime(st.s("base_arrival_time")),
+                    baseDeparture = parseTime(st.s("base_departure_time")),
+                    newArrival = parseTime(st.s("amended_arrival_time")),
+                    newDeparture = parseTime(st.s("amended_departure_time")),
+                    deleted = st.s("departure_status") == "deleted" || st.s("arrival_status") == "deleted" ||
+                        st.s("stop_time_effect") == "deleted",
+                )
             }
         }
-        return RealtimeInfo(true, cancelled, message, cause, updates)
+        // Le retard à la gare de montée se lit directement dans les départs, même sans perturbation détaillée.
+        if (updates.none { sameStation(it.name, from) } && base != null && now != null && now != base) {
+            updates += StopUpdate(from, sid, null, base.toLocalTime(), null, now.toLocalTime(), false)
+        }
+        val disrupted = mine.isNotEmpty() || (base != null && now != null && now.isAfter(base))
+        return RealtimeInfo(disrupted, cancelled, message, cause, updates)
     }
 
     // ------------------------------------------------------------------ tableau d'une gare
@@ -210,7 +283,7 @@ class SncfApi(private val token: String) {
         // Trains supprimés : perturbations « NO_SERVICE », repérées par leur numéro.
         val cancelledNumbers = root.a("disruptions")
             .filter { it.o("severity")?.s("effect") == "NO_SERVICE" }
-            .flatMap { d -> d.a("impacted_objects").mapNotNull { it.o("pt_object")?.let { p -> p.o("trip")?.s("name") ?: p.s("name") } } }
+            .flatMap { d -> d.a("impacted_objects").flatMap { io -> io.o("pt_object")?.let { p -> listOfNotNull(p.o("trip")?.s("name"), p.s("name"), p.s("id")) }.orEmpty() } }
             .toSet()
 
         val rows = root.a(kind).mapNotNull { item ->
@@ -220,12 +293,12 @@ class SncfApi(private val token: String) {
                 ?: parseDateTime(if (arrivals) sdt.s("arrival_date_time") else sdt.s("departure_date_time"))
                 ?: return@mapNotNull null
             val expected = parseDateTime(if (arrivals) sdt.s("arrival_date_time") else sdt.s("departure_date_time")) ?: planned
-            val number = di.s("trip_short_name") ?: di.s("headsign") ?: ""
-            val vj = item.a("links").firstOrNull { it.s("type") == "vehicle_journey" }?.s("id")
+            val number = numberOf(di)
+            val vj = vjIdOf(item)
             BoardRow(
                 planned = planned, expected = expected,
-                cancelled = number in cancelledNumbers,
-                mode = di.s("commercial_mode") ?: di.s("physical_mode") ?: "Train",
+                cancelled = number in cancelledNumbers || (vj != null && vj in cancelledNumbers),
+                mode = modeOf(di),
                 number = number,
                 place = if (arrivals) "" else cleanName(di.s("direction") ?: ""),
                 platform = item.o("stop_point")?.s("platform_code") ?: sdt.s("platform") ?: "",
@@ -254,8 +327,9 @@ class SncfApi(private val token: String) {
 
     /** Recherche d'une gare par son nom (pour les favoris). */
     suspend fun searchStation(name: String): List<StationHit> =
-        get("places", mapOf("q" to name, "type[]" to "stop_area", "count" to "5")).a("places").mapNotNull { p ->
-            val id = p.s("id") ?: return@mapNotNull null
+        // /places répond 401 depuis le 24 novembre 2026 : on passe par /pt_objects.
+        get("pt_objects", mapOf("q" to name, "type[]" to "stop_area", "count" to "8")).a("pt_objects").mapNotNull { p ->
+            val id = p.o("stop_area")?.s("id") ?: p.s("id") ?: return@mapNotNull null
             StationHit(id, cleanName(p.o("stop_area")?.s("name") ?: p.s("name") ?: return@mapNotNull null))
-        }
+        }.distinctBy { it.id }
 }
