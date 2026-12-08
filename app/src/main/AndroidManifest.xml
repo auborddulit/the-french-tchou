@@ -3,6 +3,7 @@
 
     <!-- Uniquement pour l'API SNCF (arrêts, temps réel, tableaux des gares), si une clé est réglée. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".TchouApp"

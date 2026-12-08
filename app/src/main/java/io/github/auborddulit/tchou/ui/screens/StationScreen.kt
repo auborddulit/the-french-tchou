@@ -64,7 +64,7 @@ private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
 private val UPDATED = DateTimeFormatter.ofPattern("HH'h'mm")
 
 /**
- * Tableau des départs et arrivées d'une gare, en direct (API SNCF).
+ * Tableau des départs et arrivées d'une gare (open data ou API SNCF, selon la gare et les réglages).
  * [from] : à partir de quand (par défaut maintenant).
  */
 @Composable
@@ -86,12 +86,14 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
     // Numéros de mes trains, pour les repérer dans le tableau.
     val myNumbers = remember(tickets) { tickets.filterNot { it.isPast() }.map { it.trainNumber }.filter { it.isNotBlank() }.toSet() }
 
-    LaunchedEffect(arrivals, count, reload, settings.apiKey) {
-        val api = ctx.app.trains.api() ?: run { error = "Aucune clé API SNCF n'est réglée."; return@LaunchedEffect }
+    val openData = stationId.startsWith(io.github.auborddulit.tchou.opendata.OpenDataSource.PREFIX)
+    val openDataStatus by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+
+    LaunchedEffect(arrivals, count, reload, settings.source, settings.apiKey, openDataStatus.ready) {
         loading = true
         error = null
         try {
-            rows = api.board(stationId, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count)
+            rows = ctx.app.trains.board(stationId, stationName, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count)
             updatedAt = LocalDateTime.now()
         } catch (e: Exception) {
             error = when (e) {
@@ -128,8 +130,9 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
             Text(
                 when {
                     loading -> "Chargement…"
+                    updatedAt != null && openData -> "Horaires open data · retards mis à jour à ${updatedAt!!.format(UPDATED)}"
                     updatedAt != null -> "En direct · mis à jour à ${updatedAt!!.format(UPDATED)}"
-                    else -> "En direct"
+                    else -> if (openData) "Horaires open data" else "En direct"
                 },
                 fontSize = 12.sp, color = c.muted,
             )
@@ -178,7 +181,8 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 }
                 item {
                     Text(
-                        "La voie s'affiche quand la SNCF la publie.",
+                        if (openData) "Les voies ne sont pas publiées en open data : regardez les écrans en gare."
+                        else "La voie s'affiche quand la SNCF la publie.",
                         fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )

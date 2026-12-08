@@ -162,6 +162,7 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo) {
         board?.deleted == true -> "arrêt supprimé à ${t.from}" to true
         delay != null -> "départ +$delay min (${Ticket.formatTime(board?.newDeparture)})" to true
         rt.disrupted -> "perturbation signalée" to true
+        !rt.known -> "aucun retard signalé" to false
         else -> "à l'heure" to false
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

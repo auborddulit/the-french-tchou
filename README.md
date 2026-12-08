@@ -1,6 +1,6 @@
 # The French Tchou
 
-Tchou est une petite appli Android libre pour garder ses billets de train SNCF (OUIGO, TGV INOUI, TER, Intercités) sur son téléphone, **sans Google, sans compte et sans réseau**.
+Tchou est une petite appli Android libre pour garder ses billets de train SNCF (OUIGO, TGV INOUI, TER, Intercités) sur son téléphone, **sans Google et sans compte**. Les billets ne quittent jamais le téléphone.
 
 On importe le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, horaires, voiture, place, référence) et découpe le code Aztec pour l'afficher en grand au contrôle.
 
@@ -14,13 +14,16 @@ On importe le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, h
 - Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
 - Sauvegarde et restauration de tous les billets dans un fichier ZIP.
 
-Avec une clé personnelle de l'[API SNCF](https://numerique.sncf.com/startup/api/token-developpeur/) (gratuite, à coller dans les Réglages) :
+Horaires et temps réel :
 
 - Arrêts du train, récupérés une fois puis gardés hors ligne : ton trajet, l'origine et le terminus.
 - Retards et suppressions en temps réel, la veille, le jour et le lendemain du voyage.
 - Tableau des départs et arrivées de chaque gare, et gares favorites sur l'écran d'accueil.
 
-Sans clé, ces fonctions sont masquées et Tchou n'utilise pas Internet.
+Deux sources au choix, dans les Réglages :
+
+- **Open data** (par défaut, sans clé) : les horaires SNCF publiés en open data (TGV, Intercités, TER, environ 6 Mo) sont téléchargés puis gardés sur le téléphone, et mis à jour chaque semaine en Wi-Fi. Les retards viennent du flux temps réel public de la SNCF (environ 1 Mo par actualisation). Les voies ne sont pas disponibles.
+- **API SNCF** : avec une clé personnelle de l'[API SNCF](https://numerique.sncf.com/startup/api/token-developpeur/) (gratuite, sur demande). Les voies s'affichent quand la SNCF les publie.
 
 ## Installer
 
@@ -30,7 +33,10 @@ Chaque modification du code compile automatiquement un nouvel APK (voir l'onglet
 
 ## Vie privée
 
-Les billets restent dans le stockage privé de l'appli, sur le téléphone. Tchou ne contacte que l'API SNCF, et seulement si une clé est réglée : elle y envoie le numéro et la date du train, ou l'identifiant d'une gare, jamais le billet ni ton nom.
+Les billets restent dans le stockage privé de l'appli, sur le téléphone.
+
+- En open data, Tchou télécharge des fichiers publics, les mêmes pour tout le monde : rien sur tes trains ni sur toi n'est envoyé.
+- Avec l'API SNCF, Tchou envoie le numéro et la date du train, ou l'identifiant d'une gare, jamais le billet ni ton nom.
 
 ## Signature
 
@@ -55,6 +61,8 @@ Il faut un JDK 17 et le SDK Android (API 35).
 ## Licence
 
 GPL-3.0 ou ultérieure, voir [LICENSE](LICENSE).
+
+Horaires : SNCF, jeux « Horaires des lignes TGV, Intercités et TER » et temps réel GTFS-RT, via [transport.data.gouv.fr](https://transport.data.gouv.fr), sous licence ODbL.
 
 Police du titre : [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1, voir `licences/Outfit-OFL.txt`).
 

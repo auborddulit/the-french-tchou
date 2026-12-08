@@ -180,14 +180,16 @@ fun TicketScreen(
             }
         }
 
-        // Arrêts et temps réel : seulement avec une clé API SNCF (sinon, section masquée).
+        // Arrêts et temps réel : seulement si la source choisie est prête (sinon, section masquée).
         val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-        if (settings.hasApiKey) {
-            LaunchedEffect(t.id, settings.apiKey) {
+        val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+        val available = ctx.app.trains.available(settings, openData)
+        if (available) {
+            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
                 if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
             }
             var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
-            LaunchedEffect(t.id, settings.apiKey) {
+            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
                 if (ctx.app.trains.realtimeUseful(t)) realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull()
             }
             val stops = t.stops

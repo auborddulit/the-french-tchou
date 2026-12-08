@@ -161,9 +161,10 @@ fun TripsScreen(
             ) { Icon(Icons.Outlined.Settings, contentDescription = "Réglages", tint = c.text) }
         }
 
-        // Gares favorites (seulement avec une clé API SNCF).
+        // Gares favorites (seulement si une source d'horaires est prête).
         val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-        if (settings.hasApiKey && settings.favorites.isNotEmpty()) {
+        val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+        if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

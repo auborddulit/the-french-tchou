@@ -22,6 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import io.github.auborddulit.tchou.data.FavoriteStation
+import io.github.auborddulit.tchou.data.DataSource
+import io.github.auborddulit.tchou.data.OpenDataStatus
+import io.github.auborddulit.tchou.data.Ticket
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import io.github.auborddulit.tchou.net.SncfApi
 import io.github.auborddulit.tchou.net.StationHit
 import android.widget.Toast
@@ -145,7 +150,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             ToggleRow("Garder l'écran allumé", s.keepScreenOn) { v -> repo.update { it.copy(keepScreenOn = v) } }
         }
 
-        SectionLabel("Données SNCF en ligne")
+        SectionLabel("Horaires et temps réel")
         SncfSection()
 
         SectionLabel("Mes données")
@@ -156,7 +161,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
 
         Text(
-            "The French Tchou ${BuildConfig.VERSION_NAME} · logiciel libre (GPL-3.0)\nSans Google, sans compte, sans réseau",
+            "The French Tchou ${BuildConfig.VERSION_NAME} · logiciel libre (GPL-3.0)\nSans Google, sans compte · horaires open data SNCF (ODbL)",
             fontSize = 12.sp, lineHeight = 18.sp, color = c.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
         )
@@ -221,18 +226,108 @@ private fun SncfSection() {
     val c = LocalTchou.current
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
+    val od by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+
+    TCard(padding = 14.dp) {
+        Text(
+            "Arrêts de tes trains, retards en temps réel et tableaux des gares. Choisis d'où viennent ces informations.",
+            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+        )
+        Segmented(
+            options = DataSource.entries.map { it to it.label },
+            selected = s.source, onSelect = { v -> repo.update { it.copy(source = v) } },
+        )
+        when (s.source) {
+            DataSource.OPEN_DATA -> OpenDataFields(od, s.autoUpdate)
+            DataSource.API -> ApiKeyFields()
+        }
+
+        if (ctx.app.trains.available(s, od)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            if (s.favorites.isEmpty()) Text(
+                "Aucune pour l'instant. Ajoute-en ici, ou avec l'étoile d'un tableau de gare.",
+                fontSize = 13.sp, color = c.muted,
+            )
+            s.favorites.forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = c.accent)
+                    Text(f.name, fontSize = 15.sp, color = c.text, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.muted) }
+                }
+            }
+            StationSearch { hit -> if (!s.isFavorite(hit.id)) repo.toggleFavorite(FavoriteStation(hit.id, hit.name)) }
+        }
+    }
+}
+
+private val DMY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
+
+@Composable
+private fun OpenDataFields(od: OpenDataStatus, autoUpdate: Boolean) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.settings
+    Text(
+        "Sans clé ni compte. Les horaires SNCF (TGV, Intercités, TER) sont téléchargés une fois (environ 6 Mo), " +
+            "puis tout fonctionne hors ligne. Seuls les retards demandent le réseau (environ 1 Mo à chaque actualisation). " +
+            "Les voies ne sont pas disponibles.",
+        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+    )
+    val line = when {
+        od.running -> od.progress ?: "Mise à jour…"
+        od.ready -> buildString {
+            append("Horaires jusqu'au ")
+            append(od.validUntil?.format(DMY) ?: "?")
+            od.importedAt?.let { append(" · mis à jour le ").append(it.atZone(Ticket.ZONE).toLocalDate().format(DMY)) }
+            if (od.sizeBytes > 0) append(" · ").append(od.sizeBytes / 1_000_000).append(" Mo sur le téléphone")
+        }
+        else -> "Horaires pas encore téléchargés."
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (od.ready && !od.running) c.accent else c.muted))
+        Text(line, fontSize = 13.sp, color = c.text, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+    }
+    od.error?.let { Text(it, fontSize = 13.sp, color = c.text) }
+    OutlinedButton(
+        onClick = { ctx.app.trains.updateOpenData() },
+        enabled = !od.running,
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, c.border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+    ) { Text(if (od.running) "Mise à jour…" else if (od.ready) "Mettre à jour maintenant" else "Télécharger les horaires") }
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Switch) { repo.update { it.copy(autoUpdate = !autoUpdate) } },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Mise à jour automatique", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
+            Text("Chaque semaine, seulement en Wi-Fi", fontSize = 13.sp, color = c.muted)
+        }
+        Switch(
+            checked = autoUpdate, onCheckedChange = { v -> repo.update { it.copy(autoUpdate = v) } },
+            colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
+        )
+    }
+}
+
+@Composable
+private fun ApiKeyFields() {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.settings
+    val s by repo.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var key by remember(s.apiKey) { mutableStateOf(s.apiKey) }
     var show by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
 
-    TCard(padding = 14.dp) {
-        Text(
-            "Avec une clé personnelle (gratuite), Tchou affiche les arrêts de tes trains, les retards en temps réel " +
-                "et les tableaux des gares. Sans clé, ces fonctions sont masquées et rien ne passe par Internet.",
-            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
-        )
+    Text(
+        "Avec une clé personnelle (gratuite, sur demande à la SNCF) : mêmes informations, plus les voies quand la SNCF les publie. " +
+            "Chaque écran fait des demandes en ligne.",
+        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+    )
         OutlinedTextField(
             value = key, onValueChange = { key = it.trim() },
             label = { Text("Clé API SNCF") }, singleLine = true,
@@ -255,7 +350,7 @@ private fun SncfSection() {
                 onClick = {
                     repo.update { it.copy(apiKey = key) }
                     if (key.isBlank()) {
-                        status = "Clé effacée : arrêts et tableaux masqués."
+                        status = "Clé effacée."
                     } else {
                     testing = true
                     scope.launch {
@@ -292,24 +387,6 @@ private fun SncfSection() {
             ) { Text("Obtenir une clé", color = c.accentText, fontWeight = FontWeight.SemiBold) }
         }
         status?.let { Text(it, fontSize = 13.sp, color = c.text) }
-
-        if (s.hasApiKey) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            if (s.favorites.isEmpty()) Text(
-                "Aucune pour l'instant. Ajoute-en ici, ou avec l'étoile d'un tableau de gare.",
-                fontSize = 13.sp, color = c.muted,
-            )
-            s.favorites.forEach { f ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = c.accent)
-                    Text(f.name, fontSize = 15.sp, color = c.text, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.muted) }
-                }
-            }
-            StationSearch { hit -> if (!s.isFavorite(hit.id)) repo.toggleFavorite(FavoriteStation(hit.id, hit.name)) }
-        }
-    }
 }
 
 @Composable
@@ -333,10 +410,9 @@ private fun StationSearch(onPick: (StationHit) -> Unit) {
             ),
         )
         IconButton(onClick = {
-            val api = ctx.app.trains.api()
-            if (api != null && query.isNotBlank()) scope.launch {
+            if (query.isNotBlank()) scope.launch {
                 info = null
-                hits = runCatching { api.searchStation(query) }.getOrElse { info = "Recherche impossible (réseau ?)"; emptyList() }
+                hits = runCatching { ctx.app.trains.searchStation(query) }.getOrElse { info = "Recherche impossible (réseau ?)"; emptyList() }
                 if (hits.isEmpty() && info == null) info = "Aucune gare trouvée."
             }
         }) { Icon(Icons.Filled.Search, "Chercher", tint = c.text) }

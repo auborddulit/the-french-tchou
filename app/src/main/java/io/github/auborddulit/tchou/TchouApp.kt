@@ -23,7 +23,8 @@ class TchouApp : Application() {
         PDFBoxResourceLoader.init(applicationContext)
         tickets = TicketRepository(this)
         settings = SettingsRepository(this)
-        trains = TrainService(settings, tickets)
+        trains = TrainService(this, settings, tickets)
+        trains.autoUpdateIfDue()
         importSession = ImportSession(this, tickets, trains)
     }
 }

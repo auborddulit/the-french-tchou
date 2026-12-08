@@ -45,6 +45,8 @@ data class RealtimeInfo(
     val message: String?,
     val cause: String?,
     val stops: List<StopUpdate>,
+    /** false : la source n'a aucune information sur ce train (ni retard, ni « à l'heure »). */
+    val known: Boolean = true,
     val fetchedAt: LocalDateTime = LocalDateTime.now(),
 ) {
     fun updateFor(station: String): StopUpdate? = stops.firstOrNull { sameStation(it.name, station) }
@@ -70,7 +72,7 @@ data class StationHit(val id: String, val name: String)
  * Client minimal de l'API SNCF (Navitia) : https://api.sncf.com
  * La clé personnelle s'obtient gratuitement sur numerique.sncf.com.
  */
-class SncfApi(private val token: String) {
+class SncfApi(private val token: String) : TrainSource {
 
     companion object {
         private const val BASE = "https://api.sncf.com/v1/coverage/sncf/"
@@ -198,7 +200,7 @@ class SncfApi(private val token: String) {
      * Les arrêts prévus du train [number] le [date], qui part de [from] à [departure].
      * Repli sur l'ancienne méthode (filtre par numéro) si la gare ou le train n'est pas trouvé.
      */
-    suspend fun trainStops(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): List<RunStop>? {
+    override suspend fun trainStops(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): List<RunStop>? {
         val sid = stationId(from)
         if (sid != null) {
             val found = findDeparture(sid, number, date.atTime(departure ?: LocalTime.NOON), realtime = false)
@@ -228,7 +230,7 @@ class SncfApi(private val token: String) {
     }
 
     /** Retards, suppressions et messages du train [number], qui part de [from] le [date] à [departure]. */
-    suspend fun realtime(number: String, date: LocalDate, from: String, departure: LocalTime?): RealtimeInfo? {
+    override suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): RealtimeInfo? {
         val sid = stationId(from) ?: return null
         val (dep, root) = findDeparture(sid, number, date.atTime(departure ?: LocalTime.NOON), realtime = true) ?: return null
         val vjId = vjIdOf(dep)
@@ -274,7 +276,7 @@ class SncfApi(private val token: String) {
 
     // ------------------------------------------------------------------ tableau d'une gare
 
-    suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int = 20): List<BoardRow> {
+    override suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int): List<BoardRow> {
         val kind = if (arrivals) "arrivals" else "departures"
         val root = get(
             "stop_areas/${enc(stationId)}/$kind",
@@ -326,7 +328,7 @@ class SncfApi(private val token: String) {
     }
 
     /** Recherche d'une gare par son nom (pour les favoris). */
-    suspend fun searchStation(name: String): List<StationHit> =
+    override suspend fun searchStation(name: String): List<StationHit> =
         // /places répond 401 depuis le 24 novembre 2026 : on passe par /pt_objects.
         get("pt_objects", mapOf("q" to name, "type[]" to "stop_area", "count" to "8")).a("pt_objects").mapNotNull { p ->
             val id = p.o("stop_area")?.s("id") ?: p.s("id") ?: return@mapNotNull null
