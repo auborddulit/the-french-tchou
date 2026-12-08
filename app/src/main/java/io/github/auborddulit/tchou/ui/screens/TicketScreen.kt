@@ -67,6 +67,14 @@ import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.journeyOf
+import io.github.auborddulit.tchou.data.travellerLabel
+import io.github.auborddulit.tchou.data.travellersOf
+import io.github.auborddulit.tchou.ui.TravellerSwitch
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.ui.InfoCell
 import io.github.auborddulit.tchou.ui.Pill
 import io.github.auborddulit.tchou.ui.SecondaryButton
@@ -83,15 +91,17 @@ private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.F
 fun TicketScreen(
     id: String,
     onBack: () -> Unit,
-    onControl: () -> Unit,
-    onEdit: () -> Unit,
+    onControl: (id: String) -> Unit,
+    onEdit: (id: String) -> Unit,
     onStation: (id: String, name: String, from: java.time.LocalDateTime?) -> Unit,
 ) {
     val ctx = LocalContext.current
     val c = LocalTchou.current
     val repo = ctx.app.tickets
     val tickets by repo.tickets.collectAsStateWithLifecycle()
-    val t = tickets.firstOrNull { it.id == id }
+    // Plusieurs passagers sur ce train : on passe de l'un à l'autre sans quitter l'écran.
+    var currentId by rememberSaveable(id) { mutableStateOf(id) }
+    val t = tickets.firstOrNull { it.id == currentId }
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -114,9 +124,26 @@ fun TicketScreen(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options", tint = c.text) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(t.id) })
                     DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
                 }
+            }
+        }
+
+        val travellers = remember(t, tickets) { travellersOf(t, tickets) }
+        if (travellers.size > 1) {
+            val index = travellers.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
+            val go = { step: Int -> currentId = travellers[(index + step + travellers.size) % travellers.size].id }
+            TravellerSwitch(
+                onPrevious = { go(-1) }, onNext = { go(1) },
+                buttonColor = c.surface, iconColor = c.text,
+                modifier = Modifier.semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
+            ) {
+                Text(
+                    travellerLabel(t, index), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text("Billet ${index + 1} sur ${travellers.size}", fontSize = 13.sp, color = c.muted)
             }
         }
 
@@ -163,7 +190,7 @@ fun TicketScreen(
             }
         }
 
-        TCard(onClick = onControl, padding = 14.dp, radius = 20.dp) {
+        TCard(onClick = { onControl(t.id) }, padding = 14.dp, radius = 20.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(
                     Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(Color.White).padding(6.dp),
@@ -250,7 +277,13 @@ fun TicketScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    scope.launch { repo.delete(t.id); onBack() }
+                    // Il reste un autre passager sur ce train : on affiche son billet.
+                    val other = travellersOf(t, tickets).firstOrNull { it.id != t.id }
+                    scope.launch {
+                        if (other != null) currentId = other.id
+                        repo.delete(t.id)
+                        if (other == null) onBack()
+                    }
                 }) { Text("Supprimer") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },

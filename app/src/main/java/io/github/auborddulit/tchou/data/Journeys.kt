@@ -50,7 +50,11 @@ fun connectionWait(prev: Ticket, next: Ticket): Duration? {
 
 /** Le voyage complet dont fait partie ce billet : les billets enchaînés par des correspondances. */
 fun journeyOf(ticket: Ticket, all: List<Ticket>): List<Ticket> {
-    val sorted = all.filter { it.departure != null }.sortedBy { it.departure }
+    // Plusieurs passagers sur un même train : un seul billet par train, sinon la chaîne s'arrêterait
+    // au billet du voisin (même train, donc pas une correspondance).
+    val kept = mutableListOf(ticket)
+    for (o in all) if (o.id != ticket.id && kept.none { sameTrain(it, o) }) kept += o
+    val sorted = kept.filter { it.departure != null }.sortedBy { it.departure }
     val i = sorted.indexOfFirst { it.id == ticket.id }
     if (i < 0) return listOf(ticket)
     var start = i
@@ -59,3 +63,27 @@ fun journeyOf(ticket: Ticket, all: List<Ticket>): List<Ticket> {
     while (end < sorted.lastIndex && connectionWait(sorted[end], sorted[end + 1]) != null) end++
     return sorted.subList(start, end + 1)
 }
+
+/**
+ * Deux billets pour le même train et le même trajet : des passagers qui voyagent ensemble.
+ * Sans numéro de train ou sans date, on ne peut rien affirmer.
+ */
+fun sameTrain(a: Ticket, b: Ticket): Boolean =
+    a.trainNumber.isNotBlank() && a.trainNumber.trim() == b.trainNumber.trim() &&
+        a.date.isNotBlank() && a.date == b.date &&
+        a.depTime != null && a.depTime == b.depTime && a.arrTime == b.arrTime &&
+        sameStation(a.from, b.from) && sameStation(a.to, b.to)
+
+/** Le billet et ceux des autres passagers du même train, dans l'ordre d'enregistrement. */
+fun travellersOf(ticket: Ticket, all: List<Ticket>): List<Ticket> =
+    all.filter { it.id == ticket.id || sameTrain(it, ticket) }.sortedWith(compareBy({ it.createdAt }, { it.id }))
+
+/** Regroupe les billets d'un même train, sans changer l'ordre des trains. */
+fun groupByTrain(list: List<Ticket>): List<List<Ticket>> {
+    val groups = mutableListOf<MutableList<Ticket>>()
+    for (t in list) groups.firstOrNull { sameTrain(it[0], t) }?.add(t) ?: groups.add(mutableListOf(t))
+    return groups.map { g -> g.sortedWith(compareBy({ it.createdAt }, { it.id })) }
+}
+
+/** Nom affiché pour un passager d'un groupe : son nom, sinon « Billet 2 ». */
+fun travellerLabel(t: Ticket, index: Int): String = t.passenger.ifBlank { "Billet ${index + 1}" }

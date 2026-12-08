@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 
 @Composable
@@ -189,4 +191,28 @@ fun tchouFieldColors(): androidx.compose.material3.TextFieldColors {
         focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
         focusedTextColor = c.text, unfocusedTextColor = c.text,
     )
+}
+
+/**
+ * Passage d'un passager à l'autre quand plusieurs billets sont sur le même train :
+ * flèches précédent / suivant de part et d'autre du nom.
+ */
+@Composable
+fun TravellerSwitch(
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    buttonColor: androidx.compose.ui.graphics.Color,
+    iconColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp).clip(CircleShape).background(buttonColor)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Passager précédent", tint = iconColor)
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+        IconButton(onClick = onNext, modifier = Modifier.size(48.dp).clip(CircleShape).background(buttonColor)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Passager suivant", tint = iconColor)
+        }
+    }
 }

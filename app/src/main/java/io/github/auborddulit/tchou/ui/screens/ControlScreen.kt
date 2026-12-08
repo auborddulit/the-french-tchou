@@ -52,6 +52,13 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.data.travellerLabel
+import io.github.auborddulit.tchou.data.travellersOf
+import io.github.auborddulit.tchou.ui.TravellerSwitch
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -73,7 +80,11 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
     val repo = ctx.app.tickets
     val tickets by repo.tickets.collectAsStateWithLifecycle()
     val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-    val t = tickets.firstOrNull { it.id == id } ?: return
+    val first = tickets.firstOrNull { it.id == id } ?: return
+    // Plusieurs passagers sur ce train : une page par billet, à faire défiler ou à changer par les flèches.
+    val travellers = remember(first, tickets) { travellersOf(first, tickets) }
+    val pager = rememberPagerState(initialPage = travellers.indexOfFirst { it.id == id }.coerceAtLeast(0)) { travellers.size }
+    val scope = rememberCoroutineScope()
 
     // Luminosité au maximum, écran allumé, icônes de barre d'état sombres (fond blanc).
     DisposableEffect(settings.maxBrightness, settings.keepScreenOn) {
@@ -102,17 +113,8 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
         }
     }
 
-    val code = remember(t.id, t.barcodeImage) {
-        repo.barcodeFile(t)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
-    }
-
-    Column(
-        Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (settings.maxBrightness) {
                 Icon(Icons.Outlined.LightMode, null, Modifier.size(16.dp), tint = Color(0xFF0B5750))
                 Spacer(Modifier.size(6.dp))
@@ -124,7 +126,34 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { travellers.getOrNull(it)?.id ?: it }) { page ->
+            val t = travellers.getOrNull(page) ?: return@HorizontalPager
+            val count = travellers.size
+            ControlPage(
+                t = t, index = page, count = count, keepScreenOn = settings.keepScreenOn,
+                onStep = { step -> scope.launch { pager.animateScrollToPage((page + step + count) % count) } },
+            )
+        }
+    }
+}
+
+/** Le code d'un billet, avec le nom du passager : ils changent toujours ensemble. */
+@Composable
+private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean, onStep: (Int) -> Unit) {
+    val repo = LocalContext.current.app.tickets
+    val code = remember(t.id, t.barcodeImage) {
+        repo.barcodeFile(t)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Column(
+            Modifier.padding(top = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(
                 listOfNotNull(t.title, t.localDate?.format(SHORT_DATE)).joinToString(" · "),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GREY,
@@ -147,9 +176,22 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (t.passenger.isNotBlank()) Text(t.passenger.uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
-            if (t.reference.isNotBlank()) Text("Réf. ${t.reference}", fontSize = 15.sp, color = GREY)
+        if (count > 1) {
+            TravellerSwitch(onPrevious = { onStep(-1) }, onNext = { onStep(1) }, buttonColor = TILE, iconColor = INK) {
+                Text(
+                    travellerLabel(t, index).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK,
+                    letterSpacing = 0.5.sp, textAlign = TextAlign.Center,
+                )
+                Text(
+                    listOfNotNull("Billet ${index + 1} sur $count", t.reference.takeIf { it.isNotBlank() }?.let { "Réf. $it" }).joinToString(" · "),
+                    fontSize = 14.sp, color = GREY, textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (t.passenger.isNotBlank()) Text(t.passenger.uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
+                if (t.reference.isNotBlank()) Text("Réf. ${t.reference}", fontSize = 15.sp, color = GREY)
+            }
         }
 
         val tiles = buildList {
@@ -169,7 +211,7 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
             }
         }
 
-        if (settings.keepScreenOn) Text(
+        if (keepScreenOn) Text(
             "L'écran reste allumé tant que le code est affiché",
             fontSize = 13.sp, color = GREY, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 20.dp),
         )
