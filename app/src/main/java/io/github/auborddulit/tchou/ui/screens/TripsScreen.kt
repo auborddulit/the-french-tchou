@@ -54,7 +54,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import io.github.auborddulit.tchou.ui.theme.Outfit
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.connectionWait
@@ -140,9 +145,14 @@ fun TripsScreen(
                 // Noir sur fond clair, blanc sur fond sombre : l'icône prend la couleur du texte.
                 Icon(painterResource(R.drawable.ic_tchou_trait), contentDescription = null, tint = c.text, modifier = Modifier.size(40.dp))
                 Spacer(Modifier.width(10.dp))
+                // « The French » fin et discret, « Tchou » gras en couleur d'accent (police Outfit, OFL).
                 Text(
-                    stringResource(R.string.app_name_full), style = MaterialTheme.typography.headlineMedium,
-                    color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = FontWeight.Light, color = c.muted)) { append("The French ") }
+                        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = FontWeight.Bold, color = c.accent)) { append("Tchou") }
+                    },
+                    fontSize = 25.sp, letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { contentDescription = "The French Tchou" },
                 )
             }
             IconButton(

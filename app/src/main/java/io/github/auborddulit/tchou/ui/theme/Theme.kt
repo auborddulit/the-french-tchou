@@ -20,6 +20,12 @@ import androidx.compose.ui.unit.sp
 import io.github.auborddulit.tchou.data.Accent
 import io.github.auborddulit.tchou.data.ThemeMode
 
+/** Police du titre « The French Tchou » (Outfit, SIL Open Font License, voir licences/). */
+val Outfit = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(io.github.auborddulit.tchou.R.font.outfit_light, FontWeight.Light),
+    androidx.compose.ui.text.font.Font(io.github.auborddulit.tchou.R.font.outfit_bold, FontWeight.Bold),
+)
+
 /** Les 4 teintes d'une couleur d'accent : accent, fond doux, texte doux, texte sur l'accent. */
 @Immutable
 data class AccentTones(val accent: Color, val soft: Color, val softText: Color, val onAccent: Color)

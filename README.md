@@ -56,4 +56,6 @@ Il faut un JDK 17 et le SDK Android (API 35).
 
 GPL-3.0 ou ultérieure, voir [LICENSE](LICENSE).
 
+Police du titre : [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1, voir `licences/Outfit-OFL.txt`).
+
 Bibliothèques utilisées : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) et [ZXing](https://github.com/zxing/zxing) (Apache 2.0), AndroidX et Jetpack Compose (Apache 2.0).
