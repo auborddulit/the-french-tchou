@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +42,8 @@ fun EditScreen(id: String, onDone: () -> Unit) {
         LaunchedEffect(Unit) { onDone() }
         return
     }
-    var form by remember(id) { mutableStateOf(TicketForm.from(ticket)) }
+    // Gardé quand l'écran est recréé (rotation) : la saisie en cours n'est pas perdue.
+    var form by rememberSaveable(id, stateSaver = TicketForm.Saver) { mutableStateOf(TicketForm.from(ticket)) }
     val scope = rememberCoroutineScope()
 
     Column(
@@ -56,7 +58,21 @@ fun EditScreen(id: String, onDone: () -> Unit) {
             SecondaryButton("Annuler", onClick = onDone, modifier = Modifier.weight(1f))
             PrimaryButton(
                 "Enregistrer",
-                onClick = { val f = form; scope.launch { repo.update(id) { f.toTicket(it) }; onDone() } },
+                enabled = form.valid,
+                onClick = {
+                    val f = form
+                    scope.launch {
+                        val saved = repo.update(id) { old ->
+                            val new = f.toTicket(old)
+                            // Autre train, autre jour ou autres gares : les arrêts enregistrés ne sont plus les bons.
+                            val sameTrain = new.trainNumber == old.trainNumber && new.date == old.date &&
+                                new.from == old.from && new.to == old.to && new.departureTime == old.departureTime
+                            if (sameTrain) new else new.copy(stops = null)
+                        }
+                        if (saved != null && saved.stops == null) ctx.app.trains.fetchStopsInBackground(id)
+                        onDone()
+                    }
+                },
                 modifier = Modifier.weight(1f).height(52.dp),
             )
         }

@@ -38,6 +38,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** Un billet trouvé dans une page du PDF, prêt à être vérifié par l'utilisateur. */
 data class TicketDraft(
@@ -62,6 +63,7 @@ object PdfImporter {
 
     private const val SCAN_SCALE = 2.5f      // ≈ 180 dpi pour chercher le code
     private const val CODE_SIZE_PX = 1024f   // taille du code découpé
+    private const val MAX_SCAN_PIXELS = 12_000_000f   // ≈ 48 Mo d'image : au-delà, on réduit l'échelle
 
     /** Dossier de travail des imports (vidé au début de chaque nouvel import). */
     fun workDir(context: Context, clear: Boolean): File {
@@ -268,11 +270,13 @@ object PdfImporter {
      * fenêtre sur la page pour qu'un code finisse au centre de l'une d'elles.
      */
     private fun findAndCropCode(page: PdfRenderer.Page, out: File): Pair<String, File>? {
-        val w = (page.width * SCAN_SCALE).toInt()
-        val h = (page.height * SCAN_SCALE).toInt()
+        // Page de très grand format (affiche, plan) : échelle réduite pour ne pas saturer la mémoire.
+        val scale = min(SCAN_SCALE, sqrt(MAX_SCAN_PIXELS / (page.width.toFloat() * page.height)))
+        val w = (page.width * scale).toInt()
+        val h = (page.height * scale).toInt()
         val scan = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         scan.eraseColor(Color.WHITE)
-        page.render(scan, null, Matrix().apply { setScale(SCAN_SCALE, SCAN_SCALE) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        page.render(scan, null, Matrix().apply { setScale(scale, scale) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
         val source = luminance(scan)
         scan.recycle()
 
@@ -292,10 +296,10 @@ object PdfImporter {
         minX -= margin; maxX += margin; minY -= margin; maxY += margin
 
         // Retour en coordonnées de la page (points PDF), dans les limites de la page.
-        val x0 = (minX / SCAN_SCALE).coerceAtLeast(0f)
-        val y0 = (minY / SCAN_SCALE).coerceAtLeast(0f)
-        val x1 = (maxX / SCAN_SCALE).coerceAtMost(page.width.toFloat())
-        val y1 = (maxY / SCAN_SCALE).coerceAtMost(page.height.toFloat())
+        val x0 = (minX / scale).coerceAtLeast(0f)
+        val y0 = (minY / scale).coerceAtLeast(0f)
+        val x1 = (maxX / scale).coerceAtMost(page.width.toFloat())
+        val y1 = (maxY / scale).coerceAtMost(page.height.toFloat())
         val wPt = x1 - x0
         val hPt = y1 - y0
         if (wPt <= 1f || hPt <= 1f) return null

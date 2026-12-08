@@ -318,7 +318,7 @@ private fun ApiKeyFields() {
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var key by remember(s.apiKey) { mutableStateOf(s.apiKey) }
+    var key by androidx.compose.runtime.saveable.rememberSaveable(s.apiKey) { mutableStateOf(s.apiKey) }
     var show by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }

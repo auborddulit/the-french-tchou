@@ -1,7 +1,7 @@
 package io.github.auborddulit.tchou.opendata
 
 import io.github.auborddulit.tchou.data.Ticket
-import io.github.auborddulit.tchou.data.sameStation
+import io.github.auborddulit.tchou.data.looseSameStation
 import io.github.auborddulit.tchou.net.BoardRow
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.net.RunStop
@@ -38,12 +38,7 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         }
 
         /** Comparaison de gares un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 ». */
-        fun looseSame(a: String, b: String): Boolean {
-            if (sameStation(a, b)) return true
-            fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-            val x = n(a); val y = n(b)
-            return x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))
-        }
+        fun looseSame(a: String, b: String): Boolean = looseSameStation(a, b)
     }
 
     val ready: Boolean get() = store.isReady
@@ -56,7 +51,7 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
 
     private suspend fun realtimeFeed(): Map<String, RtTrip> = rtLock.withLock {
         if (System.currentTimeMillis() - rtAt > 120_000) {
-            rtCache = GtfsRealtime.fetch().values.associateBy { "${it.tripId}|${it.startDate}" }
+            rtCache = GtfsRealtime.fetch().associateBy { "${it.tripId}|${it.startDate}" }
             rtAt = System.currentTimeMillis()
         }
         rtCache

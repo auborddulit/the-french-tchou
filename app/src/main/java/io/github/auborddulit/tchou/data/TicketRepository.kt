@@ -34,6 +34,20 @@ class TicketRepository(context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
 
+    companion object {
+        // Identifiants et noms de fichier servent à construire des chemins : rien qui permette d'en sortir (« .. », « / »).
+        private val SAFE_ID = Regex("""[A-Za-z0-9_-]{1,64}""")
+        private val SAFE_FILE = Regex("""[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}""")
+        fun safeId(id: String) = SAFE_ID.matches(id)
+        fun safeFile(name: String) = SAFE_FILE.matches(name)
+
+        /** Écarte les billets dont l'identifiant n'est pas sûr, et oublie les noms de fichier qui ne le sont pas. */
+        fun sanitize(list: List<Ticket>): List<Ticket> = list.filter { safeId(it.id) }.map { t ->
+            if (t.barcodeImage?.let(::safeFile) != false && t.pdfFile?.let(::safeFile) != false) t
+            else t.copy(barcodeImage = t.barcodeImage?.takeIf(::safeFile), pdfFile = t.pdfFile?.takeIf(::safeFile))
+        }
+    }
+
     /** Une seule écriture de la liste à la fois : sans lui, deux enregistrements simultanés se marchent dessus. */
     private val lock = Mutex()
 
@@ -43,7 +57,7 @@ class TicketRepository(context: Context) {
     private fun load(): List<Ticket> {
         if (!indexFile.exists()) return emptyList()
         return try {
-            json.decodeFromString<List<Ticket>>(indexFile.readText())
+            sanitize(json.decodeFromString<List<Ticket>>(indexFile.readText()))
         } catch (e: Exception) {
             // Liste illisible : on la met de côté au lieu de l'écraser au prochain enregistrement.
             // Les PDF et les codes restent dans files/tickets/.
@@ -95,7 +109,7 @@ class TicketRepository(context: Context) {
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         lock.withLock {
             persist(_tickets.value.filterNot { it.id == id })
-            File(ticketsDir, id).deleteRecursively()
+            if (safeId(id)) File(ticketsDir, id).deleteRecursively()
         }
     }
 
@@ -123,8 +137,11 @@ class TicketRepository(context: Context) {
                 val e = zip.nextEntry ?: break
                 if (e.isDirectory) continue
                 if (e.name == "tickets.json") {
-                    imported = json.decodeFromString(zip.readBytes().decodeToString())
+                    imported = sanitize(json.decodeFromString<List<Ticket>>(zip.readBytes().decodeToString()))
                 } else if (e.name.startsWith("tickets/")) {
+                    // Seulement tickets/<identifiant>/<fichier>.
+                    val parts = e.name.split('/')
+                    if (parts.size != 3 || !safeId(parts[1]) || !safeFile(parts[2])) continue
                     val dest = File(root, e.name)
                     // Refuse tout chemin qui sortirait du dossier des billets.
                     if (!dest.canonicalPath.startsWith(canonicalTickets)) continue
