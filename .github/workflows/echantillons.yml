@@ -63,8 +63,8 @@ jobs:
           open('siri-sx-echantillon.txt', 'w').write(sx[:5000].decode('utf-8', 'replace'))
           PY
           cp sncf-gtfs-rt-trip-updates.raw trip-updates.pb
-          pip install -q gtfs-realtime-bindings protobuf
-          python3 - <<'PY'
+          pip install -q --break-system-packages gtfs-realtime-bindings protobuf > pip.txt 2>&1 || true
+          python3 - > rt-erreur.txt 2>&1 <<'PY' || true
           from google.transit import gtfs_realtime_pb2
           import csv
           f = gtfs_realtime_pb2.FeedMessage()
