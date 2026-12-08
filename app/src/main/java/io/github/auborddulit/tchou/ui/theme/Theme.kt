@@ -108,6 +108,18 @@ fun TchouTheme(mode: ThemeMode, accent: Accent, content: @Composable () -> Unit)
         surfaceContainerLow = c.surface, surfaceContainerLowest = c.surface,
         outline = c.border, outlineVariant = c.border,
     )
+    // Icônes de la barre d'état et de la barre de navigation : sombres en thème clair, claires en thème sombre,
+    // même quand le thème est forcé à l'inverse de celui du téléphone.
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalTchou provides c) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
