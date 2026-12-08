@@ -46,6 +46,11 @@ import java.time.LocalDateTime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import android.widget.Toast
+import kotlinx.coroutines.launch
+import io.github.auborddulit.tchou.data.RealtimeMode
+import io.github.auborddulit.tchou.ui.ManualRefreshRow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -161,6 +166,7 @@ fun TripsScreen(
             while (true) {
                 now = LocalDateTime.now(Ticket.ZONE)
                 // Le jour d'un voyage seulement ; le cache de 2 minutes est celui de l'écran du billet.
+                // En actualisation manuelle, rien n'est téléchargé : le dernier temps réel connu est relu.
                 ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, now)
                 delay(60_000)
             }
@@ -230,6 +236,28 @@ fun TripsScreen(
             options = listOf(false to "À venir · ${upcomingTrains}", true to "Passés"),
             selected = showPast, onSelect = { showPast = it },
         )
+
+        // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
+        // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
+        val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
+        if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
+            val scope = rememberCoroutineScope()
+            var refreshing by remember { mutableStateOf(false) }
+            // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
+            val at = homeTrains.mapNotNull { liveInfo[it.id]?.fetchedAt }.minOrNull()
+            ManualRefreshRow(
+                at = at, refreshing = refreshing,
+                onRefresh = {
+                    refreshing = true
+                    scope.launch {
+                        val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
+                        if (!ok) Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),

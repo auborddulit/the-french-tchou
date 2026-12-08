@@ -2,7 +2,7 @@ plugins { kotlin("jvm") version "2.1.21"; kotlin("plugin.serialization") version
 
 val R = rootDir.resolve("../../app/src").normalize().path
 sourceSets {
-    main { kotlin.srcDirs("stubs"); kotlin.srcDir(R + "/main/java"); kotlin.exclude("**/ui/screens/**", "**/ui/theme/**", "**/ui/Components.kt", "**/ui/TchouNav.kt", "**/ui/ImportSession.kt", "**/MainActivity.kt", "**/TchouApp.kt", "**/PdfImporter.kt") }
+    main { kotlin.srcDirs("stubs"); kotlin.srcDir(R + "/main/java"); kotlin.exclude("**/ui/screens/**", "**/ui/theme/**", "**/ui/Components.kt", "**/ui/TchouNav.kt", "**/ui/UsageAlert.kt", "**/ui/ImportSession.kt", "**/MainActivity.kt", "**/TchouApp.kt", "**/PdfImporter.kt") }
     test { kotlin.srcDir(R + "/test/java") }
 }
 dependencies {

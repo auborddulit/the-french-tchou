@@ -1,6 +1,7 @@
 package io.github.auborddulit.tchou.data
 
 import android.content.Context
+import io.github.auborddulit.tchou.net.RtFetch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,9 @@ enum class Accent(val label: String) {
 /** D'où viennent les arrêts, le temps réel et les tableaux des gares. */
 enum class DataSource(val label: String) { OPEN_DATA("Open data"), API("API SNCF") }
 
+/** Actualisation du temps réel : automatique (par défaut) ou seulement sur appui. */
+enum class RealtimeMode(val label: String) { AUTO("Automatique"), MANUAL("Manuelle") }
+
 /** Une gare mise en favori (identifiant SNCF + nom affiché). */
 @Serializable
 data class FavoriteStation(val id: String, val name: String)
@@ -34,9 +38,29 @@ data class Settings(
     /** Clé personnelle de l'API SNCF (source « API SNCF »). */
     val apiKey: String = "",
     val favorites: List<FavoriteStation> = emptyList(),
+    /** Manuelle : rien n'est téléchargé pour le temps réel sans appui sur « Actualiser ». */
+    val realtimeMode: RealtimeMode = RealtimeMode.AUTO,
+    /** Prévenir quand le temps réel a téléchargé plus de [alertMb] Mo sur données mobiles dans la journée. */
+    val mobileAlert: Boolean = true,
+    val alertMb: Int = DEFAULT_ALERT_MB,
 ) {
     val hasApiKey: Boolean get() = apiKey.isNotBlank()
     fun isFavorite(id: String) = favorites.any { it.id == id }
+
+    /** Ce qu'une demande de temps réel peut télécharger ; [asked] : appui sur « Actualiser ». */
+    fun realtimeFetch(asked: Boolean): RtFetch = when {
+        realtimeMode == RealtimeMode.AUTO -> RtFetch.AUTO
+        asked -> RtFetch.NOW
+        else -> RtFetch.OFFLINE
+    }
+
+    companion object {
+        const val DEFAULT_ALERT_MB = 50
+        val ALERT_MB_RANGE = 1..9999
+
+        /** Seuil saisi dans les réglages : un entier de 1 à 9999, sinon null (rien n'est enregistré). */
+        fun parseAlertMb(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in ALERT_MB_RANGE }
+    }
 }
 
 class SettingsRepository(context: Context) {
@@ -63,6 +87,9 @@ class SettingsRepository(context: Context) {
         favorites = runCatching {
             json.decodeFromString<List<FavoriteStation>>(prefs.getString("gares_favorites", "[]") ?: "[]")
         }.getOrDefault(emptyList()),
+        realtimeMode = runCatching { RealtimeMode.valueOf(prefs.getString("temps_reel", null)!!) }.getOrDefault(RealtimeMode.AUTO),
+        mobileAlert = prefs.getBoolean("alerte_mobile", true),
+        alertMb = prefs.getInt("alerte_mo", Settings.DEFAULT_ALERT_MB).takeIf { it in Settings.ALERT_MB_RANGE } ?: Settings.DEFAULT_ALERT_MB,
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -76,6 +103,9 @@ class SettingsRepository(context: Context) {
             .putBoolean("maj_auto", s.autoUpdate)
             .putString("cle_api_sncf", s.apiKey.trim())
             .putString("gares_favorites", json.encodeToString(s.favorites))
+            .putString("temps_reel", s.realtimeMode.name)
+            .putBoolean("alerte_mobile", s.mobileAlert)
+            .putInt("alerte_mo", s.alertMb)
             .apply()
         _settings.value = s
     }

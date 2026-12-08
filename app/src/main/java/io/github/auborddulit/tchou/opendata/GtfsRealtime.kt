@@ -1,5 +1,6 @@
 package io.github.auborddulit.tchou.opendata
 
+import io.github.auborddulit.tchou.net.Download
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -26,13 +27,15 @@ object GtfsRealtime {
 
     const val TRIP_UPDATES_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates"
 
-    suspend fun fetch(): List<RtTrip> = withContext(Dispatchers.IO) {
+    /** Télécharge et lit le flux ; [onBytes] reçoit le volume téléchargé (pour le compteur du temps réel). */
+    suspend fun fetch(onBytes: (Long) -> Unit = {}): List<RtTrip> = withContext(Dispatchers.IO) {
         val conn = URL(TRIP_UPDATES_URL).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 30_000
+        Download.acceptGzip(conn)
         try {
             if (conn.responseCode !in 200..299) throw IOException("Le flux temps réel a répondu ${conn.responseCode}.")
-            val bytes = conn.inputStream.use { it.readBytes() }
+            val bytes = Download.body(conn.inputStream, conn.contentEncoding, onBytes)
             parse(bytes)
         } finally {
             conn.disconnect()

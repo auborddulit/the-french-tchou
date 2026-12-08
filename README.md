@@ -21,6 +21,7 @@ Horaires et temps réel :
 - Sur l'écran d'accueil, le jour du voyage : « À l'heure », retard ou « Supprimé » sur la carte du train, et mise en avant selon les heures réelles. L'accueil n'actualise le temps réel qu'à partir de 4 h le jour d'un voyage (au plus toutes les 2 minutes, tant qu'il est affiché) ; les autres jours, il ne télécharge rien. Avec l'open data, c'est le même fichier public pour tous ; avec l'API SNCF, le numéro et la date du train sont envoyés.
 - Position estimée du train sur le schéma de la ligne (d'après les horaires et les retards : la SNCF ne publie pas de position GPS).
 - Tableau des départs et arrivées de chaque gare, et gares favorites sur l'écran d'accueil.
+- Actualisation du temps réel automatique (par défaut) ou manuelle : en manuelle, rien n'est téléchargé pour le temps réel sans appui sur « Actualiser », et chaque écran affiche l'heure du dernier temps réel connu. Une alerte (50 Mo par jour par défaut, réglable) prévient une fois par jour quand le temps réel a beaucoup téléchargé sur données mobiles.
 
 Deux sources au choix, dans les Réglages :
 
@@ -39,6 +40,7 @@ Les billets restent dans le stockage privé de l'appli, sur le téléphone.
 
 - En open data, Tchou télécharge des fichiers publics, les mêmes pour tout le monde : rien sur tes trains ni sur toi n'est envoyé.
 - Avec l'API SNCF, Tchou envoie le numéro et la date du train, ou l'identifiant d'une gare, jamais le billet ni ton nom.
+- Le compteur du volume téléchargé pour le temps réel (données mobiles et Wi-Fi, journée en cours seulement) reste sur le téléphone : il n'est envoyé nulle part, et le réglage d'actualisation n'ajoute aucune connexion.
 
 ## Signature
 

@@ -58,6 +58,8 @@ import io.github.auborddulit.tchou.ui.TopBar
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import io.github.auborddulit.tchou.data.RealtimeMode
+import io.github.auborddulit.tchou.ui.ManualRefreshRow
 import java.time.format.DateTimeFormatter
 
 private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
@@ -81,6 +83,11 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
     var loading by remember { mutableStateOf(false) }
     var updatedAt by remember { mutableStateOf<LocalDateTime?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    /** Appui sur « Actualiser » en attente : en actualisation manuelle, seul cet appui télécharge le temps réel open data. */
+    var asked by remember { mutableStateOf(false) }
+    /** Heure du flux temps réel open data utilisé par le tableau (mode manuel). */
+    var feedAt by remember { mutableStateOf<LocalDateTime?>(null) }
+    val manual = settings.realtimeMode == RealtimeMode.MANUAL
 
     // Numéros de mes trains, pour les repérer dans le tableau.
     val myNumbers = remember(tickets) { tickets.filterNot { it.isPast() }.map { it.trainNumber }.filter { it.isNotBlank() }.toSet() }
@@ -88,12 +95,15 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
     val openData = stationId.startsWith(io.github.auborddulit.tchou.opendata.OpenDataSource.PREFIX)
     val openDataStatus by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
 
-    LaunchedEffect(arrivals, count, reload, settings.source, settings.apiKey, openDataStatus.ready) {
+    LaunchedEffect(arrivals, count, reload, settings.source, settings.apiKey, openDataStatus.ready, manual) {
         loading = true
         error = null
+        val ask = asked
+        asked = false
         try {
-            rows = ctx.app.trains.board(stationId, stationName, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count)
+            rows = ctx.app.trains.board(stationId, stationName, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count, asked = ask)
             updatedAt = LocalDateTime.now(Ticket.ZONE)
+            feedAt = ctx.app.trains.openDataFeedAt()
         } catch (e: Exception) {
             error = when (e) {
                 is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
@@ -111,7 +121,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
     ) {
         TopBar(stationName, onBack = onBack, backLabel = "Retour") {
-            IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = c.text) }
+            IconButton(onClick = { asked = true; reload++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = c.text) }
             IconButton(
                 onClick = { ctx.app.settings.toggleFavorite(FavoriteStation(stationId, stationName)) },
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
@@ -123,7 +133,20 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 )
             }
         }
-        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (manual) {
+            // Actualisation manuelle : open data, heure du dernier flux utilisé ; API, heure du chargement (l'ouverture charge).
+            Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (error == null) c.accent else c.muted))
+                Spacer(Modifier.width(6.dp))
+                Text(if (openData) "Horaires open data" else "En direct", fontSize = 12.sp, color = c.muted)
+            }
+            ManualRefreshRow(
+                at = if (openData) feedAt else updatedAt,
+                refreshing = loading,
+                onRefresh = { asked = true; reload++ },
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        } else Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (error == null) c.accent else c.muted))
             Spacer(Modifier.width(6.dp))
             Text(

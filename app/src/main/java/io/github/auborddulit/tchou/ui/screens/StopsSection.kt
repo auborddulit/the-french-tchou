@@ -64,6 +64,7 @@ import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TrainStop
 import io.github.auborddulit.tchou.data.indexOfStation
 import io.github.auborddulit.tchou.net.RealtimeInfo
+import io.github.auborddulit.tchou.ui.ManualRefreshRow
 import io.github.auborddulit.tchou.ui.TCard
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 import java.time.Duration
@@ -99,11 +100,15 @@ private fun buildItems(t: Ticket, stops: List<TrainStop>): List<StopItem> {
 
 private fun hm(s: String): LocalTime? = Ticket.parseTime(s)
 
+/** Actualisation manuelle du temps réel : appui sur « Actualiser » (null en automatique). */
+class ManualRefresh(val refreshing: Boolean, val onRefresh: () -> Unit)
+
 @Composable
 fun StopsSection(
     t: Ticket,
     stops: List<TrainStop>,
     realtime: RealtimeInfo?,
+    manual: ManualRefresh? = null,
     onStation: (id: String, name: String) -> Unit,
 ) {
     val c = LocalTchou.current
@@ -164,7 +169,8 @@ fun StopsSection(
                 InfoBox("Provenance", if (stops.indexOfStation(t.from) == 0) "${stops.first().name} (origine)" else stops.first().name, Modifier.weight(1f))
                 InfoBox("Destination finale", stops.last().name, Modifier.weight(1f))
             }
-            if (realtime != null) RealtimeLine(t, realtime, stops.getOrNull(stops.indexOfStation(t.from))?.name ?: t.from)
+            if (realtime != null) RealtimeLine(t, realtime, stops.getOrNull(stops.indexOfStation(t.from))?.name ?: t.from, manual)
+            else if (manual != null) ManualRefreshRow(null, manual.refreshing, manual.onRefresh)
             if (position != null && timeline != null) PositionLine(t, stops, timeline, position, now)
             Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.muted)
             Box {
@@ -235,7 +241,7 @@ private fun minutesAgo(at: LocalDateTime): String {
 }
 
 @Composable
-private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String) {
+private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual: ManualRefresh?) {
     val c = LocalTchou.current
     val warn = c.late
     // [boardName] : la gare de montée telle que la nomme la liste des arrêts (le billet l'écrit parfois autrement).
@@ -260,7 +266,8 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String) {
             Text("Temps réel : ", fontSize = 13.sp, color = c.muted)
             Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (bad) warn else c.text, modifier = Modifier.weight(1f, fill = false))
         }
-        Text("Mis à jour ${minutesAgo(rt.fetchedAt)}", fontSize = 12.sp, color = c.muted)
+        if (manual != null) ManualRefreshRow(rt.fetchedAt, manual.refreshing, manual.onRefresh)
+        else Text("Mis à jour ${minutesAgo(rt.fetchedAt)}", fontSize = 12.sp, color = c.muted)
         val why = listOfNotNull(rt.cause, rt.message).distinct().joinToString(" · ")
         if (bad && why.isNotBlank()) Text(why, fontSize = 13.sp, color = c.text)
     }
