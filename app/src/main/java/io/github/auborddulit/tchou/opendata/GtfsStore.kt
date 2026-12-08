@@ -181,8 +181,9 @@ class GtfsStore(private val context: Context) {
     private fun buildDatabase(zipFile: File, out: File, progress: (String) -> Unit) {
         val d = SQLiteDatabase.openOrCreateDatabase(out, null)
         try {
-            d.execSQL("PRAGMA journal_mode=OFF")
-            d.execSQL("PRAGMA synchronous=OFF")
+            // Ces PRAGMA renvoient une ligne : Android refuse execSQL, il faut rawQuery.
+            d.rawQuery("PRAGMA journal_mode=OFF", null).use { it.moveToFirst() }
+            d.rawQuery("PRAGMA synchronous=OFF", null).use { it.moveToFirst() }
             d.execSQL("CREATE TABLE info(published TEXT, valid_until TEXT, imported_at INTEGER)")
             d.execSQL("CREATE TABLE stops(uic INTEGER PRIMARY KEY, name TEXT, fold TEXT)")
             d.execSQL("CREATE TABLE trips(tid INTEGER PRIMARY KEY, trip_id TEXT, number TEXT, service TEXT, mode TEXT)")
