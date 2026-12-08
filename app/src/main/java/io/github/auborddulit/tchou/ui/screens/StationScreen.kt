@@ -1,0 +1,236 @@
+package io.github.auborddulit.tchou.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.FavoriteStation
+import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.net.BoardRow
+import io.github.auborddulit.tchou.ui.Segmented
+import io.github.auborddulit.tchou.ui.SecondaryButton
+import io.github.auborddulit.tchou.ui.TopBar
+import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
+private val UPDATED = DateTimeFormatter.ofPattern("HH'h'mm")
+
+/**
+ * Tableau des départs et arrivées d'une gare, en direct (API SNCF).
+ * [from] : à partir de quand (par défaut maintenant).
+ */
+@Composable
+fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+    val tickets by ctx.app.tickets.tickets.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    var arrivals by rememberSaveable { mutableStateOf(false) }
+    var count by rememberSaveable { mutableIntStateOf(20) }
+    var rows by remember { mutableStateOf<List<BoardRow>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var updatedAt by remember { mutableStateOf<LocalDateTime?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    // Numéros de mes trains, pour les repérer dans le tableau.
+    val myNumbers = remember(tickets) { tickets.filterNot { it.isPast() }.map { it.trainNumber }.filter { it.isNotBlank() }.toSet() }
+
+    LaunchedEffect(arrivals, count, reload, settings.apiKey) {
+        val api = ctx.app.trains.api() ?: run { error = "Aucune clé API SNCF n'est réglée."; return@LaunchedEffect }
+        loading = true
+        error = null
+        try {
+            rows = api.board(stationId, arrivals, from ?: LocalDateTime.now(Ticket.ZONE), count)
+            updatedAt = LocalDateTime.now()
+        } catch (e: Exception) {
+            error = when (e) {
+                is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
+                    "Pas de réseau : le tableau n'est pas disponible."
+                else -> e.message ?: "Le tableau n'a pas pu être chargé."
+            }
+        } finally {
+            loading = false
+        }
+    }
+
+    val fav = settings.isFavorite(stationId)
+
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+    ) {
+        TopBar(stationName, onBack = onBack, backLabel = "Retour") {
+            IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = c.text) }
+            IconButton(
+                onClick = { ctx.app.settings.toggleFavorite(FavoriteStation(stationId, stationName)) },
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
+            ) {
+                Icon(
+                    if (fav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    contentDescription = if (fav) "Retirer des gares favorites" else "Ajouter aux gares favorites",
+                    tint = if (fav) c.accent else c.muted,
+                )
+            }
+        }
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(if (error == null) c.accent else c.muted))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                when {
+                    loading -> "Chargement…"
+                    updatedAt != null -> "En direct · mis à jour à ${updatedAt!!.format(UPDATED)}"
+                    else -> "En direct"
+                },
+                fontSize = 12.sp, color = c.muted,
+            )
+        }
+
+        Segmented(
+            options = listOf(false to "Départs", true to "Arrivées"),
+            selected = arrivals, onSelect = { arrivals = it; count = 20 },
+        )
+
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("HEURE", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.width(58.dp))
+            Text(if (arrivals) "PROVENANCE" else "DESTINATION", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.weight(1f))
+            Text("VOIE", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+        }
+
+        val list = rows
+        when {
+            error != null && list == null -> Text(
+                error!!, color = c.text, fontSize = 15.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+            )
+            list == null -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = c.accent)
+            }
+            list.isEmpty() -> Text(
+                if (arrivals) "Aucune arrivée prévue pour l'instant." else "Aucun départ prévu pour l'instant.",
+                color = c.muted, fontSize = 15.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+            )
+            else -> LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                items(list) { row -> BoardLine(row, mine = row.number in myNumbers) }
+                item {
+                    SecondaryButton(
+                        "Afficher plus de trains",
+                        onClick = { scope.launch { count += 20 } },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                item {
+                    Text(
+                        "La voie s'affiche quand la SNCF la publie.",
+                        fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardLine(r: BoardRow, mine: Boolean) {
+    val c = LocalTchou.current
+    val warn = if (c.dark) Color(0xFFFFB68A) else Color(0xFFB4530F)
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface)
+            .border(if (mine) 2.dp else 1.dp, if (mine) c.accent else c.border, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                r.planned.format(HM), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text,
+                textDecoration = if (r.cancelled) TextDecoration.LineThrough else null,
+            )
+            val status = when {
+                r.cancelled -> "supprimé"
+                r.delayMinutes > 0 -> "+${r.delayMinutes} min"
+                else -> "à l'heure"
+            }
+            Text(
+                status, fontSize = 12.sp,
+                fontWeight = if (r.cancelled || r.delayMinutes > 0) FontWeight.Bold else FontWeight.Normal,
+                color = if (r.cancelled || r.delayMinutes > 0) warn else c.muted,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(r.place.ifBlank { "—" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text, lineHeight = 20.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(listOf(r.mode, r.number).filter { it.isNotBlank() }.joinToString(" "), fontSize = 13.sp, color = c.muted)
+                if (mine) Text(
+                    "Ton train", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accentSoft).padding(horizontal = 8.dp, vertical = 1.dp),
+                )
+            }
+        }
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(r.platform.ifBlank { "–" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (r.platform.isBlank()) c.muted else c.text)
+        }
+    }
+}

@@ -1,6 +1,29 @@
 package io.github.auborddulit.tchou.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import io.github.auborddulit.tchou.data.FavoriteStation
+import io.github.auborddulit.tchou.net.SncfApi
+import io.github.auborddulit.tchou.net.StationHit
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,6 +145,9 @@ fun SettingsScreen(onBack: () -> Unit) {
             ToggleRow("Garder l'écran allumé", s.keepScreenOn) { v -> repo.update { it.copy(keepScreenOn = v) } }
         }
 
+        SectionLabel("Données SNCF en ligne")
+        SncfSection()
+
         SectionLabel("Mes données")
         TCard(padding = 0.dp) {
             LinkRow("Exporter une sauvegarde") { exporter.launch("tchou-sauvegarde-${LocalDate.now()}.zip") }
@@ -183,5 +209,136 @@ private fun LinkRow(label: String, onClick: () -> Unit) {
     ) {
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
+    }
+}
+
+private const val KEY_URL = "https://numerique.sncf.com/startup/api/token-developpeur/"
+
+/** Clé API SNCF (arrêts, temps réel, tableaux des gares) et gares favorites. */
+@Composable
+private fun SncfSection() {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.settings
+    val s by repo.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var key by remember(s.apiKey) { mutableStateOf(s.apiKey) }
+    var show by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+
+    TCard(padding = 14.dp) {
+        Text(
+            "Avec une clé personnelle (gratuite), Tchou affiche les arrêts de tes trains, les retards en temps réel " +
+                "et les tableaux des gares. Sans clé, ces fonctions sont masquées et rien ne passe par Internet.",
+            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+        )
+        OutlinedTextField(
+            value = key, onValueChange = { key = it.trim() },
+            label = { Text("Clé API SNCF") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { show = !show }) {
+                    Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (show) "Masquer la clé" else "Afficher la clé", tint = c.muted)
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
+                focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
+                focusedTextColor = c.text, unfocusedTextColor = c.text,
+            ),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = {
+                    repo.update { it.copy(apiKey = key) }
+                    if (key.isBlank()) {
+                        status = "Clé effacée : arrêts et tableaux masqués."
+                    } else {
+                    testing = true
+                    scope.launch {
+                        status = try {
+                            SncfApi(key).check(); "Clé enregistrée et acceptée par la SNCF."
+                        } catch (e: Exception) {
+                            when (e) {
+                                is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
+                                    "Clé enregistrée, mais pas de réseau pour la vérifier."
+                                else -> e.message ?: "La clé n'a pas pu être vérifiée."
+                            }
+                        } finally { testing = false }
+                    }
+                    }
+                },
+                enabled = !testing,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, c.border),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+            ) { Text(if (testing) "Vérification…" else "Enregistrer") }
+            TextButton(
+                onClick = {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_URL))) }
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Obtenir une clé", color = c.accentText, fontWeight = FontWeight.SemiBold) }
+        }
+        status?.let { Text(it, fontSize = 13.sp, color = c.text) }
+
+        if (s.hasApiKey) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            if (s.favorites.isEmpty()) Text(
+                "Aucune pour l'instant. Ajoute-en ici, ou avec l'étoile d'un tableau de gare.",
+                fontSize = 13.sp, color = c.muted,
+            )
+            s.favorites.forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = c.accent)
+                    Text(f.name, fontSize = 15.sp, color = c.text, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.muted) }
+                }
+            }
+            StationSearch { hit -> if (!s.isFavorite(hit.id)) repo.toggleFavorite(FavoriteStation(hit.id, hit.name)) }
+        }
+    }
+}
+
+@Composable
+private fun StationSearch(onPick: (StationHit) -> Unit) {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<StationHit>>(emptyList()) }
+    var info by remember { mutableStateOf<String?>(null) }
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            label = { Text("Ajouter une gare") }, modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
+                focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
+                focusedTextColor = c.text, unfocusedTextColor = c.text,
+            ),
+        )
+        IconButton(onClick = {
+            val api = ctx.app.trains.api()
+            if (api != null && query.isNotBlank()) scope.launch {
+                info = null
+                hits = runCatching { api.searchStation(query) }.getOrElse { info = "Recherche impossible (réseau ?)"; emptyList() }
+                if (hits.isEmpty() && info == null) info = "Aucune gare trouvée."
+            }
+        }) { Icon(Icons.Filled.Search, "Chercher", tint = c.text) }
+    }
+    info?.let { Text(it, fontSize = 13.sp, color = c.muted) }
+    hits.forEach { h ->
+        Text(
+            h.name, fontSize = 15.sp, color = c.accentText, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(h); hits = emptyList(); query = "" }
+                .padding(vertical = 10.dp),
+        )
     }
 }

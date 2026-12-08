@@ -51,7 +51,11 @@ sealed interface ImportState {
 }
 
 /** Import en cours (partagé entre l'activité, qui reçoit les PDF, et l'écran d'import). */
-class ImportSession(private val context: Context, private val repo: TicketRepository) {
+class ImportSession(
+    private val context: Context,
+    private val repo: TicketRepository,
+    private val trains: io.github.auborddulit.tchou.data.TrainService,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _state = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = _state.asStateFlow()
@@ -127,6 +131,8 @@ class ImportSession(private val context: Context, private val repo: TicketReposi
             )
             repo.save(ticket)
         }
+        // Les arrêts du train sont récupérés une fois, en arrière-plan (si une clé API est réglée).
+        trains.fetchStopsInBackground(id)
         val saved = s.savedIds + id
         _state.value = if (s.isLast) ImportState.Done(saved) else s.copy(index = s.index + 1, savedIds = saved)
     }

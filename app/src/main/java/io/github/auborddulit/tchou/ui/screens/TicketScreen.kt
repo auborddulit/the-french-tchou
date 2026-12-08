@@ -77,7 +77,13 @@ import java.util.Locale
 private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH)
 
 @Composable
-fun TicketScreen(id: String, onBack: () -> Unit, onControl: () -> Unit, onEdit: () -> Unit) {
+fun TicketScreen(
+    id: String,
+    onBack: () -> Unit,
+    onControl: () -> Unit,
+    onEdit: () -> Unit,
+    onStation: (id: String, name: String, from: java.time.LocalDateTime?) -> Unit,
+) {
     val ctx = LocalContext.current
     val c = LocalTchou.current
     val repo = ctx.app.tickets
@@ -171,6 +177,27 @@ fun TicketScreen(id: String, onBack: () -> Unit, onControl: () -> Unit, onEdit: 
                     )
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
+            }
+        }
+
+        // Arrêts et temps réel : seulement avec une clé API SNCF (sinon, section masquée).
+        val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+        if (settings.hasApiKey) {
+            LaunchedEffect(t.id, settings.apiKey) {
+                if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
+            }
+            var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
+            LaunchedEffect(t.id, settings.apiKey) {
+                if (ctx.app.trains.realtimeUseful(t)) realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull()
+            }
+            val stops = t.stops
+            if (!stops.isNullOrEmpty()) {
+                StopsSection(t, stops, realtime) { stationId, name ->
+                    // Voyage à venir : on ouvre le tableau à l'heure du passage du train (si c'est plus tard qu'aujourd'hui).
+                    val now = java.time.LocalDateTime.now(Ticket.ZONE)
+                    val dep = t.departure?.minusMinutes(30)
+                    onStation(stationId, name, dep?.takeIf { it.isAfter(now.plusHours(2)) })
+                }
             }
         }
 

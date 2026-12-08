@@ -3,6 +3,12 @@ package io.github.auborddulit.tchou.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +109,12 @@ private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
 }
 
 @Composable
-fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -> Unit) {
+fun TripsScreen(
+    onOpen: (String) -> Unit,
+    onImport: () -> Unit,
+    onSettings: () -> Unit,
+    onStation: (id: String, name: String) -> Unit,
+) {
     val ctx = LocalContext.current
     val c = LocalTchou.current
     val tickets by ctx.app.tickets.tickets.collectAsStateWithLifecycle()
@@ -138,6 +149,29 @@ fun TripsScreen(onOpen: (String) -> Unit, onImport: () -> Unit, onSettings: () -
                 onClick = onSettings,
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
             ) { Icon(Icons.Outlined.Settings, contentDescription = "Réglages", tint = c.text) }
+        }
+
+        // Gares favorites (seulement avec une clé API SNCF).
+        val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+        if (settings.hasApiKey && settings.favorites.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                settings.favorites.forEach { f ->
+                    Row(
+                        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
+                            .border(1.dp, c.border, RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button) { onStation(f.id, f.name) }
+                            .padding(start = 10.dp, end = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Filled.Star, null, Modifier.size(16.dp), tint = c.accent)
+                        Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+                    }
+                }
+            }
         }
 
         Segmented(

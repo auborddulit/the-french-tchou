@@ -4,6 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DARK("Sombre") }
 
@@ -12,15 +15,26 @@ enum class Accent(val label: String) {
     ORANGE("Orange"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
 }
 
+/** Une gare mise en favori (identifiant SNCF + nom affiché). */
+@Serializable
+data class FavoriteStation(val id: String, val name: String)
+
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.SYSTEM,
     val maxBrightness: Boolean = true,
     val keepScreenOn: Boolean = true,
-)
+    /** Clé personnelle de l'API SNCF. Vide : arrêts, temps réel et tableaux sont masqués. */
+    val apiKey: String = "",
+    val favorites: List<FavoriteStation> = emptyList(),
+) {
+    val hasApiKey: Boolean get() = apiKey.isNotBlank()
+    fun isFavorite(id: String) = favorites.any { it.id == id }
+}
 
 class SettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences("reglages", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
 
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -30,6 +44,10 @@ class SettingsRepository(context: Context) {
         accent = runCatching { Accent.valueOf(prefs.getString("accent", null) ?: "SYSTEM") }.getOrDefault(Accent.SYSTEM),
         maxBrightness = prefs.getBoolean("luminosite_max", true),
         keepScreenOn = prefs.getBoolean("ecran_allume", true),
+        apiKey = prefs.getString("cle_api_sncf", "").orEmpty(),
+        favorites = runCatching {
+            json.decodeFromString<List<FavoriteStation>>(prefs.getString("gares_favorites", "[]") ?: "[]")
+        }.getOrDefault(emptyList()),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -39,7 +57,14 @@ class SettingsRepository(context: Context) {
             .putString("accent", s.accent.name)
             .putBoolean("luminosite_max", s.maxBrightness)
             .putBoolean("ecran_allume", s.keepScreenOn)
+            .putString("cle_api_sncf", s.apiKey.trim())
+            .putString("gares_favorites", json.encodeToString(s.favorites))
             .apply()
         _settings.value = s
+    }
+
+    fun toggleFavorite(station: FavoriteStation) = update { s ->
+        if (s.isFavorite(station.id)) s.copy(favorites = s.favorites.filterNot { it.id == station.id })
+        else s.copy(favorites = s.favorites + station)
     }
 }

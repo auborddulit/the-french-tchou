@@ -14,7 +14,13 @@ On importe le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, h
 - Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
 - Sauvegarde et restauration de tous les billets dans un fichier ZIP.
 
-Prévu pour la suite : liste des arrêts du train, retards en temps réel, tableaux des départs et arrivées des gares, gares favorites (avec les horaires publics de la SNCF).
+Avec une clé personnelle de l'[API SNCF](https://numerique.sncf.com/startup/api/token-developpeur/) (gratuite, à coller dans les Réglages) :
+
+- Arrêts du train, récupérés une fois puis gardés hors ligne : ton trajet, l'origine et le terminus.
+- Retards et suppressions en temps réel, la veille, le jour et le lendemain du voyage.
+- Tableau des départs et arrivées de chaque gare, et gares favorites sur l'écran d'accueil.
+
+Sans clé, ces fonctions sont masquées et Tchou n'utilise pas Internet.
 
 ## Installer
 
@@ -24,7 +30,7 @@ Chaque modification du code compile automatiquement un nouvel APK (voir l'onglet
 
 ## Vie privée
 
-Tchou ne demande aucune permission réseau. Les billets restent dans le stockage privé de l'appli, sur le téléphone.
+Les billets restent dans le stockage privé de l'appli, sur le téléphone. Tchou ne contacte que l'API SNCF, et seulement si une clé est réglée : elle y envoie le numéro et la date du train, ou l'identifiant d'une gare, jamais le billet ni ton nom.
 
 ## Signature
 

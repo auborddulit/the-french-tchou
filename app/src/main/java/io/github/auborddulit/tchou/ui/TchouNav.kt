@@ -1,5 +1,6 @@
 package io.github.auborddulit.tchou.ui
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavType
@@ -11,6 +12,9 @@ import io.github.auborddulit.tchou.ui.screens.ControlScreen
 import io.github.auborddulit.tchou.ui.screens.EditScreen
 import io.github.auborddulit.tchou.ui.screens.ImportScreen
 import io.github.auborddulit.tchou.ui.screens.SettingsScreen
+import io.github.auborddulit.tchou.ui.screens.StationScreen
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import io.github.auborddulit.tchou.ui.screens.TicketScreen
 import io.github.auborddulit.tchou.ui.screens.TripsScreen
 
@@ -21,9 +25,15 @@ object Routes {
     const val TICKET = "billet/{id}"
     const val CONTROL = "controle/{id}"
     const val EDIT = "modifier/{id}"
+    const val STATION = "gare/{id}?nom={nom}&depuis={depuis}"
     fun ticket(id: String) = "billet/$id"
     fun control(id: String) = "controle/$id"
     fun edit(id: String) = "modifier/$id"
+    fun station(id: String, name: String, from: LocalDateTime? = null): String {
+        fun e(s: String) = Uri.encode(s)
+        return "gare/${e(id)}?nom=${e(name)}&depuis=${e(from?.format(FROM_FMT) ?: "")}"
+    }
+    val FROM_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 }
 
 @Composable
@@ -42,6 +52,7 @@ fun TchouNav(importRequests: Int) {
                 onOpen = { nav.navigate(Routes.ticket(it)) },
                 onImport = { nav.navigate(Routes.IMPORT) { launchSingleTop = true } },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onStation = { sid, name -> nav.navigate(Routes.station(sid, name)) },
             )
         }
         composable(Routes.IMPORT) {
@@ -62,10 +73,28 @@ fun TchouNav(importRequests: Int) {
                 onBack = { nav.popBackStack() },
                 onControl = { nav.navigate(Routes.control(id)) },
                 onEdit = { nav.navigate(Routes.edit(id)) },
+                onStation = { sid, name, from -> nav.navigate(Routes.station(sid, name, from)) },
             )
         }
         composable(Routes.CONTROL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             ControlScreen(id = entry.arguments?.getString("id").orEmpty(), onClose = { nav.popBackStack() })
+        }
+        composable(
+            Routes.STATION,
+            arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("nom") { type = NavType.StringType; defaultValue = "" },
+                navArgument("depuis") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) { entry ->
+            val a = entry.arguments
+            StationScreen(
+                stationId = a?.getString("id").orEmpty(),
+                stationName = a?.getString("nom").orEmpty().ifBlank { "Gare" },
+                from = a?.getString("depuis")?.takeIf { it.isNotBlank() }
+                    ?.let { runCatching { LocalDateTime.parse(it, Routes.FROM_FMT) }.getOrNull() },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable(Routes.EDIT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             EditScreen(id = entry.arguments?.getString("id").orEmpty(), onDone = { nav.popBackStack() })

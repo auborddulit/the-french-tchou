@@ -34,6 +34,8 @@ data class Ticket(
     /** Nom du PDF d'origine dans le dossier du billet. */
     val pdfFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Tous les arrêts du train (horaires prévus), récupérés une fois auprès de la SNCF. */
+    val stops: List<TrainStop>? = null,
 ) {
     val localDate: LocalDate? get() = runCatching { LocalDate.parse(date) }.getOrNull()
     val depTime: LocalTime? get() = parseTime(departureTime)
@@ -81,6 +83,16 @@ data class Ticket(
         fun formatTime(t: LocalTime?): String = t?.format(HM) ?: "--h--"
     }
 }
+
+/** Un arrêt du train. Heures prévues au format « HH:mm » (vides au départ / au terminus). */
+@Serializable
+data class TrainStop(
+    val name: String,
+    /** Identifiant SNCF de la gare (stop_area), pour ouvrir son tableau des départs. */
+    val stationId: String = "",
+    val arrival: String = "",
+    val departure: String = "",
+)
 
 /** Durée lisible : « 50 min », « 1 h 44 ». */
 fun Duration.pretty(): String {

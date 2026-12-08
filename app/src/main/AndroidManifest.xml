@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Uniquement pour l'API SNCF (arrêts, temps réel, tableaux des gares), si une clé est réglée. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".TchouApp"
         android:allowBackup="true"
@@ -54,6 +57,10 @@
     </application>
 
     <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.INSERT" />
             <data android:mimeType="vnd.android.cursor.dir/event" />
