@@ -1,0 +1,74 @@
+name: Echantillons open data SNCF
+
+on:
+  push:
+    branches: [outils-echantillons]
+
+permissions:
+  contents: write
+
+jobs:
+  echantillons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Telecharger et resumer
+        shell: bash
+        run: |
+          set -x
+          mkdir -p out && cd out
+          GTFS=https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip
+          curl -sSL -o gtfs.zip "$GTFS" -w "gtfs http %{http_code} taille %{size_download}\n" > info.txt 2>&1 || true
+          ls -la gtfs.zip >> info.txt 2>&1 || true
+          unzip -l gtfs.zip > gtfs-liste.txt 2>&1 || true
+          mkdir -p g && unzip -q -o gtfs.zip -d g || true
+          for f in g/*.txt; do echo "== $f ($(wc -l < $f) lignes)"; head -4 "$f"; done > gtfs-entetes.txt 2>&1
+          # Le train 7882 (OUIGO) et le 877660 (TER) : leurs lignes de trips, stop_times et stops
+          { grep -n "7882" g/trips.txt | head -20; echo; grep -n "877660" g/trips.txt | head -10; } > gtfs-trips-7882.txt 2>&1 || true
+          T=$(grep "7882" g/trips.txt | head -1 | cut -d, -f3)
+          echo "trip_id candidat: $T" >> gtfs-trips-7882.txt
+          grep -F "$T" g/stop_times.txt | head -40 > gtfs-stoptimes-7882.txt 2>&1 || true
+          grep -i "perpignan\|montpellier" g/stops.txt | head -20 > gtfs-stops.txt 2>&1 || true
+          head -20 g/agency.txt > gtfs-agency.txt 2>&1 || true
+          grep -c . g/stop_times.txt >> info.txt 2>&1 || true
+          du -sh g/* >> info.txt 2>&1 || true
+
+          for r in sncf-siri-lite-estimated-timetable sncf-siri-lite-situation-exchange sncf-gtfs-rt-trip-updates sncf-gtfs-rt-service-alerts; do
+            curl -sSL -o "$r.raw" "https://proxy.transport.data.gouv.fr/resource/$r" -w "$r http %{http_code} taille %{size_download} type %{content_type}\n" >> info.txt 2>&1 || true
+          done
+          python3 - <<'PY'
+          import json
+          raw = open('sncf-siri-lite-estimated-timetable.raw', 'rb').read()
+          out = open('siri-et-echantillon.txt', 'w')
+          try:
+              d = json.loads(raw)
+          except Exception as e:
+              out.write(f"pas du JSON: {e}\n{raw[:3000]!r}\n"); raise SystemExit
+          def keys(o, depth=0, maxd=7):
+              if depth > maxd: return
+              if isinstance(o, dict):
+                  for k, v in o.items():
+                      out.write("  " * depth + k + (" : " + repr(v)[:80] if not isinstance(v, (dict, list)) else "") + "\n")
+                      keys(v, depth + 1)
+              elif isinstance(o, list) and o:
+                  out.write("  " * depth + f"[liste de {len(o)}]\n")
+                  keys(o[0], depth + 1)
+          keys(d)
+          # Un train complet, et un avec une voie, et le 7882 s'il est là
+          s = json.dumps(d)
+          out.write("\n\n== debut brut ==\n" + s[:6000] + "\n")
+          for needle in ['"7882"', 'PlatformName', 'cancelled', 'Perpignan']:
+              i = s.find(needle)
+              out.write(f"\n\n== autour de {needle} (pos {i}) ==\n" + (s[max(0, i - 2500): i + 2500] if i >= 0 else "absent") + "\n")
+          sx = open('sncf-siri-lite-situation-exchange.raw', 'rb').read()
+          open('siri-sx-echantillon.txt', 'w').write(sx[:5000].decode('utf-8', 'replace'))
+          PY
+          rm -rf g gtfs.zip *.raw
+
+      - name: Publier (branche echantillons)
+        shell: bash
+        run: |
+          cd out
+          git init -q && git checkout -q -b echantillons
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Echantillons open data SNCF"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" echantillons
