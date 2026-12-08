@@ -3,6 +3,8 @@ package io.github.auborddulit.tchou.opendata
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.looseSameStation
 import io.github.auborddulit.tchou.net.BoardRow
+import io.github.auborddulit.tchou.net.FeedCache
+import io.github.auborddulit.tchou.net.RtFetch
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.net.RunStop
 import io.github.auborddulit.tchou.net.StationHit
@@ -10,8 +12,6 @@ import io.github.auborddulit.tchou.net.StopUpdate
 import io.github.auborddulit.tchou.net.TrainSource
 import io.github.auborddulit.tchou.pdf.TicketParser
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -21,10 +21,15 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Source « open data » : horaires prévus lus dans la base GTFS du téléphone (hors ligne),
- * temps réel lu dans le flux GTFS-RT public de la SNCF (~1 Mo, sans clé).
+ * temps réel lu dans le flux GTFS-RT public de la SNCF (~1 Mo, sans clé), gardé en mémoire
+ * (voir [FeedCache] : 2 minutes en actualisation automatique, jusqu'au prochain appui en manuelle).
  * Les gares ont pour identifiant « uic:87784009 ».
  */
-class OpenDataSource(private val store: GtfsStore) : TrainSource {
+class OpenDataSource(
+    private val store: GtfsStore,
+    /** Reçoit le volume de chaque flux temps réel téléchargé. */
+    private val onBytes: (Long) -> Unit = {},
+) : TrainSource {
 
     companion object {
         const val PREFIX = "uic:"
@@ -43,29 +48,25 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         fun looseSame(a: String, b: String): Boolean = looseSameStation(a, b)
     }
 
-    // ------------------------------------------------------------------ temps réel (gardé 2 minutes)
+    // ------------------------------------------------------------------ temps réel (gardé en mémoire)
 
-    private val rtLock = Mutex()
     /** Le flux, rangé une fois pour toutes : par trajet et jour, et par numéro de train et jour. */
     private class Feed(val byTrip: Map<String, RtTrip>, val byNumber: Map<String, RtTrip>)
 
     private val noFeed = Feed(emptyMap(), emptyMap())
-    private var rtCache: Feed = noFeed
-    private var rtAt = 0L
 
-    private suspend fun realtimeFeed(): Feed = rtLock.withLock {
-        if (System.currentTimeMillis() - rtAt > 120_000) {
-            val trips = GtfsRealtime.fetch()
-            val byNumber = HashMap<String, RtTrip>()
-            for (t in trips) {
-                val number = TRIP_NUMBER.find(t.tripId)?.groupValues?.get(1) ?: continue
-                byNumber.putIfAbsent("$number|${t.startDate}", t)
-            }
-            rtCache = Feed(trips.associateBy { "${it.tripId}|${it.startDate}" }, byNumber)
-            rtAt = System.currentTimeMillis()
+    private val feed = FeedCache(download = {
+        val trips = GtfsRealtime.fetch(onBytes)
+        val byNumber = HashMap<String, RtTrip>()
+        for (t in trips) {
+            val number = TRIP_NUMBER.find(t.tripId)?.groupValues?.get(1) ?: continue
+            byNumber.putIfAbsent("$number|${t.startDate}", t)
         }
-        rtCache
-    }
+        Feed(trips.associateBy { "${it.tripId}|${it.startDate}" }, byNumber)
+    })
+
+    /** Heure du dernier flux téléchargé (heure de Paris), null s'il n'y en a pas encore. */
+    fun feedAt(): LocalDateTime? = feed.takenAt.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(Ticket.ZONE).toLocalDateTime() }
 
     private fun rtFor(feed: Feed, tripId: String, number: String, serviceDate: LocalDate): RtTrip? {
         val day = serviceDate.format(YMD)
@@ -112,11 +113,14 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
             }
         }
 
-    override suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): RealtimeInfo? {
+    override suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?, fetch: RtFetch): RealtimeInfo? {
         val trip = withContext(Dispatchers.IO) { store.findTrip(number, date, from, to, ::looseSame) } ?: return null
-        val rt = rtFor(realtimeFeed(), trip.tripId, number, trip.serviceDate)
+        // Mode manuel sans flux téléchargé : rien à dire.
+        val f = feed.get(fetch) ?: return null
+        val at = feedAt() ?: LocalDateTime.now(Ticket.ZONE)
+        val rt = rtFor(f, trip.tripId, number, trip.serviceDate)
             // Le flux ne contient que les trains de l'heure qui vient ou en route : rien à dire de plus.
-            ?: return RealtimeInfo(disrupted = false, cancelled = false, message = null, cause = null, stops = emptyList(), known = false)
+            ?: return RealtimeInfo(disrupted = false, cancelled = false, message = null, cause = null, stops = emptyList(), known = false, fetchedAt = at)
         val per = applyRt(trip.stops, rt)
         val updates = trip.stops.mapIndexedNotNull { i, s ->
             val r = per[i] ?: return@mapIndexedNotNull null
@@ -126,14 +130,15 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
             StopUpdate(pretty(s.name), PREFIX + s.uic, baseArr, baseDep, r.arr, r.dep, deleted = r.skipped || rt.canceled)
         }
         val disrupted = rt.canceled || updates.isNotEmpty()
-        return RealtimeInfo(disrupted, rt.canceled, null, null, updates, known = true)
+        return RealtimeInfo(disrupted, rt.canceled, null, null, updates, known = true, fetchedAt = at)
     }
 
-    override suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int): List<BoardRow> {
+    override suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int, fetch: RtFetch): List<BoardRow> {
         val uic = stationId.removePrefix(PREFIX)
         val passages = withContext(Dispatchers.IO) { store.passages(uic, arrivals, from, hours = 4, limit = count) }
-        // Le temps réel est un plus : sans réseau, on affiche les horaires prévus.
-        val feed = runCatching { realtimeFeed() }.getOrDefault(noFeed)
+        // Le temps réel est un plus : sans réseau, on affiche les horaires prévus (en mode manuel,
+        // avec le dernier flux connu, dont l'écran donne l'heure).
+        val feed = runCatching { this.feed.get(fetch) }.getOrElse { if (fetch == RtFetch.AUTO) null else this.feed.peek() } ?: noFeed
         return withContext(Dispatchers.IO) {
             passages.map { p ->
                 val planned = p.serviceDate.atStartOfDay().plusSeconds(p.seconds.toLong())

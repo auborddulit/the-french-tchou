@@ -23,6 +23,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import io.github.auborddulit.tchou.data.FavoriteStation
 import io.github.auborddulit.tchou.data.DataSource
 import io.github.auborddulit.tchou.data.OpenDataStatus
+import io.github.auborddulit.tchou.data.DayUsage
+import io.github.auborddulit.tchou.data.RealtimeMode
+import io.github.auborddulit.tchou.data.Settings
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.KeyboardType
 import io.github.auborddulit.tchou.data.Ticket
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -152,6 +158,7 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
 
         SectionLabel("Horaires et temps réel")
         SncfSection()
+        RealtimeUsageCard()
 
         SectionLabel("Mes données")
         TCard(padding = 0.dp) {
@@ -388,6 +395,99 @@ private fun ApiKeyFields() {
             ) { Text("Obtenir une clé", color = c.accentText, fontWeight = FontWeight.SemiBold) }
         }
         status?.let { Text(it, fontSize = 13.sp, color = c.text) }
+}
+
+/** Actualisation du temps réel (automatique ou manuelle), alerte données mobiles et volume du jour. */
+@Composable
+private fun RealtimeUsageCard() {
+    val ctx = LocalContext.current
+    val c = LocalTchou.current
+    val repo = ctx.app.settings
+    val s by repo.settings.collectAsStateWithLifecycle()
+    val counted by ctx.app.trains.usage.usage.collectAsStateWithLifecycle()
+    val today = remember(counted) { ctx.app.trains.usage.current() }
+
+    TCard(padding = 14.dp) {
+        Text("Actualisation du temps réel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+        Segmented(
+            options = RealtimeMode.entries.map { it to it.label },
+            selected = s.realtimeMode, onSelect = { m -> repo.update { it.copy(realtimeMode = m) } },
+        )
+        Text(
+            when (s.realtimeMode) {
+                RealtimeMode.AUTO ->
+                    "Les retards se mettent à jour tout seuls quand un écran les affiche, au plus toutes les 2 minutes. " +
+                        "En open data, chaque actualisation pèse environ 1 Mo."
+                RealtimeMode.MANUAL ->
+                    "Rien n'est téléchargé pour le temps réel sans ton appui sur « Actualiser ». " +
+                        "Tu vois le dernier temps réel connu et son heure."
+            },
+            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+        )
+
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Switch) { repo.update { it.copy(mobileAlert = !s.mobileAlert) } },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Alerte données mobiles", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
+                Text("Une fenêtre te prévient une fois par jour au-delà du seuil", fontSize = 13.sp, color = c.muted)
+            }
+            Switch(
+                checked = s.mobileAlert, onCheckedChange = { v -> repo.update { it.copy(mobileAlert = v) } },
+                colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
+            )
+        }
+        // Saisie libre : enregistrée seulement si c'est un entier de 1 à 9999.
+        var text by rememberSaveable(s.alertMb) { mutableStateOf(s.alertMb.toString()) }
+        val valid = Settings.parseAlertMb(text) != null
+        OutlinedTextField(
+            value = text,
+            onValueChange = { v ->
+                text = v.filter { it.isDigit() }.take(4)
+                Settings.parseAlertMb(text)?.let { mb -> if (mb != s.alertMb) repo.update { it.copy(alertMb = mb) } }
+            },
+            label = { Text("Seuil par jour") },
+            suffix = { Text("Mo") },
+            singleLine = true,
+            enabled = s.mobileAlert,
+            isError = s.mobileAlert && !valid,
+            supportingText = if (s.mobileAlert && !valid) {
+                { Text("Un nombre de 1 à 9999. Le seuil enregistré reste ${s.alertMb} Mo.") }
+            } else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = tchouFieldColors(),
+        )
+
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Aujourd'hui", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+            Text(
+                "${DayUsage.formatMb(today.mobileBytes)} / ${s.alertMb} Mo",
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = if (today.mobileBytes >= s.alertMb * DayUsage.MB) c.late else c.text,
+            )
+        }
+        val ratio = (today.mobileBytes.toFloat() / (s.alertMb * DayUsage.MB)).coerceIn(0f, 1f)
+        Box(
+            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.border)
+                .semantics { contentDescription = "${DayUsage.formatMb(today.mobileBytes)} sur ${s.alertMb} Mo" },
+        ) {
+            Box(
+                Modifier.fillMaxWidth(ratio).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (ratio >= 1f) c.late else c.accent),
+            )
+        }
+        Text(
+            "Téléchargé pour le temps réel sur données mobiles. Le Wi-Fi n'est pas compté. " +
+                "Volume approximatif : sans les en-têtes ni le chiffrement, Android mesure un peu plus. " +
+                "Ce compteur reste sur le téléphone ; il repart de zéro chaque jour.",
+            fontSize = 12.sp, color = c.muted, lineHeight = 17.sp,
+        )
+    }
 }
 
 @Composable

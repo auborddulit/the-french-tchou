@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.auborddulit.tchou.ui.screens.AboutScreen
@@ -47,6 +49,11 @@ fun TchouNav(importRequests: Int) {
             nav.navigate(Routes.IMPORT) { launchSingleTop = true }
         }
     }
+
+    // Alerte données mobiles du temps réel, par-dessus l'écran ouvert ; jamais sur l'écran du contrôle
+    // (le billet d'abord) : elle attend qu'on en sorte.
+    val entry by nav.currentBackStackEntryAsState()
+    UsageAlert(enabled = entry?.destination?.route != Routes.CONTROL)
 
     NavHost(navController = nav, startDestination = Routes.TRIPS) {
         composable(Routes.TRIPS) {

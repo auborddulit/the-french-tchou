@@ -10,7 +10,9 @@ import java.time.LocalTime
  */
 interface TrainSource {
     suspend fun trainStops(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): List<RunStop>?
-    suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): RealtimeInfo?
-    suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int = 20): List<BoardRow>
+    /** Temps réel du train ; [fetch] dit ce qui peut être téléchargé (null : rien de connu sans téléchargement). */
+    suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?, fetch: RtFetch = RtFetch.AUTO): RealtimeInfo?
+    /** Tableau d'une gare ; [fetch] dit si le temps réel peut être téléchargé (l'API SNCF charge toujours : c'est un geste de la personne). */
+    suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int = 20, fetch: RtFetch = RtFetch.AUTO): List<BoardRow>
     suspend fun searchStation(name: String): List<StationHit>
 }

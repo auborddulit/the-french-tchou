@@ -224,3 +224,21 @@ fun TravellerSwitch(
         }
     }
 }
+
+/**
+ * Actualisation manuelle du temps réel : « Temps réel de 15:12 » et le bouton « Actualiser ».
+ * [at] : heure du dernier temps réel connu (null s'il n'y en a pas encore).
+ */
+@Composable
+fun ManualRefreshRow(at: java.time.LocalDateTime?, refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalTchou.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            io.github.auborddulit.tchou.data.realtimeAtLabel(at, java.time.LocalDateTime.now(io.github.auborddulit.tchou.data.Ticket.ZONE)),
+            fontSize = 13.sp, color = c.muted, modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.TextButton(onClick = onRefresh, enabled = !refreshing) {
+            Text(if (refreshing) "Actualisation…" else "Actualiser", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+        }
+    }
+}

@@ -72,7 +72,11 @@ data class StationHit(val id: String, val name: String)
  * Client minimal de l'API SNCF (Navitia) : https://api.sncf.com
  * La clé personnelle s'obtient gratuitement sur numerique.sncf.com.
  */
-class SncfApi(private val token: String) : TrainSource {
+class SncfApi(
+    private val token: String,
+    /** Reçoit le volume de chaque réponse temps réel (retards, tableaux, provenances), pour le compteur. */
+    private val onBytes: (Long) -> Unit = {},
+) : TrainSource {
 
     companion object {
         private const val BASE = "https://api.sncf.com/v1/coverage/sncf/"
@@ -100,7 +104,8 @@ class SncfApi(private val token: String) : TrainSource {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private suspend fun get(path: String, params: Map<String, String> = emptyMap()): JsonObject = withContext(Dispatchers.IO) {
+    /** [counted] : réponse du temps réel, ajoutée au compteur. */
+    private suspend fun get(path: String, params: Map<String, String> = emptyMap(), counted: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val q = params.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
         val conn = URL(BASE + path + if (q.isEmpty()) "" else "?$q").openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
@@ -108,10 +113,12 @@ class SncfApi(private val token: String) : TrainSource {
         // Authentification « basique » demandée par la SNCF : la clé comme identifiant, sans mot de passe.
         conn.setRequestProperty("Authorization", "Basic " + java.util.Base64.getEncoder().encodeToString("$token:".toByteArray()))
         conn.setRequestProperty("Accept", "application/json")
+        Download.acceptGzip(conn)
         try {
             val code = conn.responseCode
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                ?.let { Download.body(it, conn.contentEncoding) { n -> if (counted) onBytes(n) } }
+                ?.toString(Charsets.UTF_8).orEmpty()
             when {
                 code == 401 || code == 403 -> throw ApiException("Clé API SNCF refusée.", code)
                 code == 429 -> throw ApiException("Trop de demandes à l'API SNCF, réessaie plus tard.", code)
@@ -154,9 +161,9 @@ class SncfApi(private val token: String) : TrainSource {
     private val originCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Identifiant SNCF (stop_area) d'une gare à partir de son nom. */
-    suspend fun stationId(name: String): String? {
+    suspend fun stationId(name: String, counted: Boolean = false): String? {
         stationCache[name]?.let { return it }
-        val hits = searchStation(name)
+        val hits = search(name, counted)
         val best = hits.firstOrNull { sameStation(it.name, name) } ?: hits.firstOrNull() ?: return null
         stationCache[name] = best.id
         return best.id
@@ -191,6 +198,7 @@ class SncfApi(private val token: String) : TrainSource {
                 "data_freshness" to if (realtime) "realtime" else "base_schedule",
                 "depth" to "2",
             ),
+            counted = realtime,
         )
         val dep = root.a("departures").firstOrNull { numberOf(it.o("display_informations")) == number } ?: return null
         return dep to root
@@ -233,8 +241,10 @@ class SncfApi(private val token: String) : TrainSource {
     }
 
     /** Retards, suppressions et messages du train [number], qui part de [from] le [date] à [departure]. */
-    override suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): RealtimeInfo? {
-        val sid = stationId(from) ?: return null
+    override suspend fun realtime(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?, fetch: RtFetch): RealtimeInfo? {
+        // Mode manuel sans appui : l'API n'a rien sur le téléphone, rien n'est demandé.
+        if (fetch == RtFetch.OFFLINE) return null
+        val sid = stationId(from, counted = true) ?: return null
         val (dep, root) = findDeparture(sid, number, date.atTime(departure ?: LocalTime.NOON), realtime = true) ?: return null
         val vjId = vjIdOf(dep)
         val sdt = dep.o("stop_date_time")
@@ -279,11 +289,13 @@ class SncfApi(private val token: String) : TrainSource {
 
     // ------------------------------------------------------------------ tableau d'une gare
 
-    override suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int): List<BoardRow> {
+    // Le tableau entier vient du réseau : il est chargé quel que soit [fetch] (ouvrir le tableau est un geste de la personne).
+    override suspend fun board(stationId: String, arrivals: Boolean, from: LocalDateTime, count: Int, fetch: RtFetch): List<BoardRow> {
         val kind = if (arrivals) "arrivals" else "departures"
         val root = get(
             "stop_areas/${enc(stationId)}/$kind",
             mapOf("from_datetime" to from.format(DT), "count" to "$count", "data_freshness" to "realtime", "depth" to "2"),
+            counted = true,
         )
         // Trains supprimés : perturbations « NO_SERVICE », repérées par leur numéro.
         val cancelledNumbers = root.a("disruptions")
@@ -319,7 +331,7 @@ class SncfApi(private val token: String) : TrainSource {
                     val origin = row.vehicleJourneyId?.let { id ->
                         originCache[id] ?: limit.withPermit {
                             runCatching {
-                                get("vehicle_journeys/${enc(id)}", mapOf("depth" to "2")).a("vehicle_journeys")
+                                get("vehicle_journeys/${enc(id)}", mapOf("depth" to "2"), counted = true).a("vehicle_journeys")
                                     .firstOrNull()?.let { parseStops(it).firstOrNull()?.name }
                             }.getOrNull()
                         }?.also { name ->
@@ -334,9 +346,11 @@ class SncfApi(private val token: String) : TrainSource {
     }
 
     /** Recherche d'une gare par son nom (pour les favoris). */
-    override suspend fun searchStation(name: String): List<StationHit> =
+    override suspend fun searchStation(name: String): List<StationHit> = search(name, counted = false)
+
+    private suspend fun search(name: String, counted: Boolean): List<StationHit> =
         // /places répond 401 depuis le 24 novembre 2026 : on passe par /pt_objects.
-        get("pt_objects", mapOf("q" to name, "type[]" to "stop_area", "count" to "8")).a("pt_objects").mapNotNull { p ->
+        get("pt_objects", mapOf("q" to name, "type[]" to "stop_area", "count" to "8"), counted).a("pt_objects").mapNotNull { p ->
             val id = p.o("stop_area")?.s("id") ?: p.s("id") ?: return@mapNotNull null
             StationHit(id, cleanName(p.o("stop_area")?.s("name") ?: p.s("name") ?: return@mapNotNull null))
         }.distinctBy { it.id }

@@ -4,8 +4,9 @@ import java.io.File
 interface SharedPreferences {
     fun getString(k: String, d: String?): String?
     fun getBoolean(k: String, d: Boolean): Boolean
+    fun getInt(k: String, d: Int): Int
     fun edit(): Editor
-    interface Editor { fun putString(k: String, v: String?): Editor; fun putBoolean(k: String, v: Boolean): Editor; fun apply() }
+    interface Editor { fun putString(k: String, v: String?): Editor; fun putBoolean(k: String, v: Boolean): Editor; fun putInt(k: String, v: Int): Editor; fun apply() }
 }
 abstract class Context {
     abstract val filesDir: File

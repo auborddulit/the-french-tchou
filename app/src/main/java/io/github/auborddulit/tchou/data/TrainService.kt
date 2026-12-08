@@ -2,8 +2,10 @@ package io.github.auborddulit.tchou.data
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import io.github.auborddulit.tchou.net.BoardRow
 import io.github.auborddulit.tchou.net.RealtimeInfo
+import io.github.auborddulit.tchou.net.RtFetch
 import io.github.auborddulit.tchou.net.SncfApi
 import io.github.auborddulit.tchou.net.StationHit
 import io.github.auborddulit.tchou.net.TrainSource
@@ -50,7 +52,14 @@ class TrainService(
     private val realtimeCache = ConcurrentHashMap<String, RealtimeInfo>()
 
     private val store = GtfsStore(context)
-    private val openData = OpenDataSource(store)
+
+    /** Compteur du volume téléchargé pour le temps réel (données mobiles / Wi-Fi). */
+    val usage = UsageMeter(context)
+
+    /** Ajoute au compteur une réponse temps réel, classée selon le réseau du moment. */
+    private val countBytes: (Long) -> Unit = { n -> usage.record(n, onCellular()) }
+
+    private val openData = OpenDataSource(store, countBytes)
 
     private val _openDataStatus = MutableStateFlow(OpenDataStatus())
     val openDataStatus: StateFlow<OpenDataStatus> = _openDataStatus.asStateFlow()
@@ -80,7 +89,13 @@ class TrainService(
     fun api(): SncfApi? {
         val key = settings.settings.value.apiKey.takeIf { it.isNotBlank() } ?: return null
         apiClient?.let { if (it.first == key) return it.second }
-        return SncfApi(key).also { apiClient = key to it }
+        return SncfApi(key, countBytes).also { apiClient = key to it }
+    }
+
+    /** Données mobiles = réseau cellulaire seulement : tout Wi-Fi, même un partage de connexion, compte comme Wi-Fi. */
+    private fun onCellular(): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
     }
 
     /** La source choisie, si elle peut servir (clé réglée, ou horaires téléchargés). */
@@ -174,16 +189,30 @@ class TrainService(
         return !d.isBefore(today.minusDays(1)) && !d.isAfter(today.plusDays(1)) && !t.isPast()
     }
 
-    /** Temps réel du train (gardé 2 minutes en mémoire). */
-    suspend fun realtime(t: Ticket, force: Boolean = false): RealtimeInfo? {
+    /**
+     * Temps réel du train. [asked] : appui sur « Actualiser ». En actualisation automatique, gardé
+     * 2 minutes en mémoire ; en manuelle, rien n'est téléchargé sans appui : le dernier temps réel
+     * connu (en mémoire seulement) est rendu.
+     */
+    suspend fun realtime(t: Ticket, asked: Boolean = false): RealtimeInfo? {
         val s = settings.settings.value
         val src = source(s) ?: return null
         val date = t.localDate ?: return null
         if (t.trainNumber.isBlank()) return null
         val key = "${s.source}-${t.trainNumber}-$date"
         val cached = realtimeCache[key]
-        if (!force && cached != null && Duration.between(cached.fetchedAt, LocalDateTime.now(Ticket.ZONE)).toMinutes() < 2) return cached
-        val info = src.realtime(t.trainNumber, date, t.from, t.to, t.depTime) ?: return null
+        val fetch = s.realtimeFetch(asked)
+        if (fetch == RtFetch.OFFLINE) {
+            // Open data : recalculé depuis le dernier flux, qui a pu être actualisé depuis un autre écran.
+            val info = src.realtime(t.trainNumber, date, t.from, t.to, t.depTime, RtFetch.OFFLINE) ?: return cached
+            if (cached != null && cached.fetchedAt.isAfter(info.fetchedAt)) return cached
+            realtimeCache[key] = info
+            return info
+        }
+        if (fetch == RtFetch.AUTO && cached != null &&
+            Duration.between(cached.fetchedAt, LocalDateTime.now(Ticket.ZONE)).toMinutes() < 2
+        ) return cached
+        val info = src.realtime(t.trainNumber, date, t.from, t.to, t.depTime, fetch) ?: return null
         realtimeCache[key] = info
         return info
     }
@@ -193,18 +222,24 @@ class TrainService(
     /** Dernier temps réel connu des trains du jour, par billet, pour l'accueil. */
     val live: StateFlow<Map<String, RealtimeInfo>> = _live.asStateFlow()
 
+    /** Les billets dont l'accueil actualise le temps réel à [now] (voir [LiveTrip.shouldRefresh]). */
+    fun homeTrains(list: List<Ticket>, now: LocalDateTime): List<Ticket> =
+        list.filter { LiveTrip.shouldRefresh(it, now, LiveTrip.of(it, _live.value[it.id])) }
+
     /**
      * Accueil : actualise le temps réel des billets dont la fenêtre est ouverte à [now] (voir [LiveTrip.shouldRefresh]).
-     * Aucune requête un jour sans voyage. Même cache de 2 minutes que l'écran du billet. Sans réseau ni
-     * information, le dernier temps réel connu est gardé, sans message.
+     * Aucune requête un jour sans voyage. Même cache que l'écran du billet, et même règle : en actualisation
+     * manuelle, rien n'est téléchargé sans appui ([asked]). Sans réseau ni information, le dernier temps réel
+     * connu est gardé, sans message. Renvoie false si une actualisation demandée a échoué.
      */
-    suspend fun refreshHome(list: List<Ticket>, now: LocalDateTime) {
-        if (source() == null) return
-        for (t in list) {
-            if (!LiveTrip.shouldRefresh(t, now, LiveTrip.of(t, _live.value[t.id]))) continue
-            val info = runCatching { realtime(t) }.getOrNull() ?: continue
+    suspend fun refreshHome(list: List<Ticket>, now: LocalDateTime, asked: Boolean = false): Boolean {
+        if (source() == null) return !asked
+        var ok = true
+        for (t in homeTrains(list, now)) {
+            val info = runCatching { realtime(t, asked) }.onFailure { ok = false }.getOrNull() ?: continue
             _live.update { it + (t.id to info) }
         }
+        return ok
     }
 
     // ------------------------------------------------------------------ gares
@@ -214,16 +249,20 @@ class TrainService(
      * s'ouvre avec cette source si elle est disponible, sinon avec la source choisie,
      * en retrouvant la gare par son nom.
      */
-    suspend fun board(stationId: String, name: String, arrivals: Boolean, from: LocalDateTime, count: Int = 20): List<BoardRow> {
+    suspend fun board(stationId: String, name: String, arrivals: Boolean, from: LocalDateTime, count: Int = 20, asked: Boolean = false): List<BoardRow> {
+        val fetch = settings.settings.value.realtimeFetch(asked)
         val own: TrainSource? =
             if (stationId.startsWith(OpenDataSource.PREFIX)) openData.takeIf { _openDataStatus.value.ready } else api()
-        if (own != null) return own.board(stationId, arrivals, from, count)
+        if (own != null) return own.board(stationId, arrivals, from, count, fetch)
         val src = source() ?: throw java.io.IOException(noSourceMessage())
         val hits = src.searchStation(name)
         val hit = hits.firstOrNull { sameStation(it.name, name) } ?: hits.firstOrNull { OpenDataSource.looseSame(it.name, name) }
             ?: throw java.io.IOException("Gare introuvable : $name")
-        return src.board(hit.id, arrivals, from, count)
+        return src.board(hit.id, arrivals, from, count, fetch)
     }
+
+    /** Heure du dernier flux temps réel open data (heure de Paris), null s'il n'y en a pas encore. */
+    fun openDataFeedAt(): LocalDateTime? = openData.feedAt()
 
     suspend fun searchStation(name: String): List<StationHit> = source()?.searchStation(name).orEmpty()
 

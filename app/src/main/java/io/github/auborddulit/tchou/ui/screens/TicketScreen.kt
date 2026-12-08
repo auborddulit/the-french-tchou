@@ -82,6 +82,7 @@ import io.github.auborddulit.tchou.ui.TCard
 import io.github.auborddulit.tchou.ui.TopBar
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 import kotlinx.coroutines.launch
+import io.github.auborddulit.tchou.data.RealtimeMode
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -219,23 +220,33 @@ fun TicketScreen(
                 if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
             }
             var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
+            val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
             val lifecycle = LocalLifecycleOwner.current.lifecycle
-            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, lifecycle) {
-                // Rechargé toutes les 2 minutes tant que l'écran est visible (la position avance entre deux).
+            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, manualMode, lifecycle) {
+                // Automatique : rechargé toutes les 2 minutes tant que l'écran est visible (la position avance entre deux).
                 // Appli en arrière-plan : on arrête, pour ne rien télécharger sans que ce soit vu ;
                 // au retour, on recharge tout de suite (sauf si le dernier temps réel a moins de 2 minutes).
+                // Manuelle : rien n'est téléchargé ici ; on relit le dernier temps réel connu (actualisé ailleurs, peut-être).
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    var first = true
                     while (ctx.app.trains.realtimeUseful(t)) {
-                        realtime = runCatching { ctx.app.trains.realtime(t, force = !first) }.getOrNull() ?: realtime
-                        first = false
-                        kotlinx.coroutines.delay(120_000)
+                        realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull() ?: realtime
+                        kotlinx.coroutines.delay(if (manualMode) 30_000 else 120_000)
                     }
                 }
             }
+            var refreshing by remember(t.id) { mutableStateOf(false) }
+            val manual = if (manualMode && ctx.app.trains.realtimeUseful(t)) ManualRefresh(refreshing) {
+                refreshing = true
+                scope.launch {
+                    val info = runCatching { ctx.app.trains.realtime(t, asked = true) }.getOrNull()
+                    if (info != null) realtime = info
+                    else Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                    refreshing = false
+                }
+            } else null
             val stops = t.stops
             if (!stops.isNullOrEmpty()) {
-                StopsSection(t, stops, realtime) { stationId, name ->
+                StopsSection(t, stops, realtime, manual) { stationId, name ->
                     // Voyage à venir : on ouvre le tableau à l'heure du passage du train (si c'est plus tard qu'aujourd'hui).
                     val now = java.time.LocalDateTime.now(Ticket.ZONE)
                     val dep = t.departure?.minusMinutes(30)

@@ -93,6 +93,11 @@ fun AboutScreen(onBack: () -> Unit) {
                     "Le jour d'un voyage, l'écran d'accueil actualise aussi le retard de ce train (au plus toutes les 2 minutes, tant qu'il est affiché) ; " +
                     "les autres jours, il ne télécharge rien.",
             )
+            Paragraph(
+                "Dans Réglages, tu peux passer le temps réel en actualisation manuelle : rien n'est alors téléchargé sans ton appui " +
+                    "sur « Actualiser ». Le volume téléchargé pour le temps réel est compté sur le téléphone, pour l'alerte données mobiles ; " +
+                    "ce compteur n'est envoyé nulle part.",
+            )
         }
 
         SectionLabel("Horaires et temps réel")
