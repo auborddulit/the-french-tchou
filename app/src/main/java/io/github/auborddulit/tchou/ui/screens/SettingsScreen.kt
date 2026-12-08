@@ -262,10 +262,18 @@ private fun SncfSection() {
                         status = try {
                             SncfApi(key).check(); "Clé enregistrée et acceptée par la SNCF."
                         } catch (e: Exception) {
+                            // Message précis, pour comprendre ce qui bloque (pare-feu, DNS, délai, clé…).
+                            val detail = "${e.javaClass.simpleName}: ${e.message ?: "sans détail"}"
                             when (e) {
-                                is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
-                                    "Clé enregistrée, mais pas de réseau pour la vérifier."
-                                else -> e.message ?: "La clé n'a pas pu être vérifiée."
+                                is java.net.UnknownHostException ->
+                                    "Clé enregistrée, mais le nom api.sncf.com est introuvable (DNS ou accès réseau bloqué pour Tchou).\n$detail"
+                                is java.net.SocketTimeoutException ->
+                                    "Clé enregistrée, mais le serveur SNCF ne répond pas à temps.\n$detail"
+                                is java.net.ConnectException, is java.net.SocketException ->
+                                    "Clé enregistrée, mais la connexion au serveur SNCF est refusée ou coupée.\n$detail"
+                                is javax.net.ssl.SSLException ->
+                                    "Clé enregistrée, mais la connexion sécurisée a échoué.\n$detail"
+                                else -> (e.message ?: "La clé n'a pas pu être vérifiée.") + "\n$detail"
                             }
                         } finally { testing = false }
                     }
