@@ -78,6 +78,8 @@ class ImportSession(
                 try {
                     val result = PdfImporter.import(context, uri, name, dir)
                     result.drafts.forEach { items += ImportItem(it, result.pdf, result.displayName) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e   // import annulé : ce n'est pas un fichier illisible
                 } catch (e: ImportException) {
                     failed += name ?: "PDF ${n + 1}"; lastError = e.message
                 } catch (e: Exception) {

@@ -73,7 +73,15 @@ class TrainService(
         _openDataStatus.update { s.copy(running = it.running, progress = it.progress, error = it.error) }
     }
 
-    fun api(): SncfApi? = settings.settings.value.apiKey.takeIf { it.isNotBlank() }?.let { SncfApi(it) }
+    private var apiClient: Pair<String, SncfApi>? = null
+
+    /** Le client de l'API SNCF, gardé tant que la clé ne change pas : ses caches (gares, provenances) servent d'un écran à l'autre. */
+    @Synchronized
+    fun api(): SncfApi? {
+        val key = settings.settings.value.apiKey.takeIf { it.isNotBlank() } ?: return null
+        apiClient?.let { if (it.first == key) return it.second }
+        return SncfApi(key).also { apiClient = key to it }
+    }
 
     /** La source choisie, si elle peut servir (clé réglée, ou horaires téléchargés). */
     fun source(s: Settings = settings.settings.value): TrainSource? = when (s.source) {
@@ -120,6 +128,8 @@ class TrainService(
             val old = st.importedAt?.let { Duration.between(it, Instant.now()).toDays() >= 7 } ?: true
             val ending = st.validUntil?.isBefore(LocalDate.now().plusDays(30)) ?: true
             if (!(old || ending)) return@launch
+            // Pas plus d'une fois par jour, même si les horaires publiés couvrent moins de 30 jours.
+            if (st.importedAt?.let { Duration.between(it, Instant.now()).toHours() < 24 } == true) return@launch
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val online = cm?.activeNetwork != null
             if (online && cm?.isActiveNetworkMetered == false) updateOpenData()

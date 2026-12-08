@@ -2,7 +2,6 @@ package io.github.auborddulit.tchou
 
 import android.app.Application
 import android.content.Context
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import io.github.auborddulit.tchou.data.SettingsRepository
 import io.github.auborddulit.tchou.data.TicketRepository
 import io.github.auborddulit.tchou.data.TrainService
@@ -20,7 +19,6 @@ class TchouApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        PDFBoxResourceLoader.init(applicationContext)
         tickets = TicketRepository(this)
         settings = SettingsRepository(this)
         trains = TrainService(this, settings, tickets)

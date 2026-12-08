@@ -4,16 +4,28 @@ import io.github.auborddulit.tchou.pdf.TicketParser
 import java.time.Duration
 
 /** Deux noms de gare désignent-ils la même gare ? (« Montpellier St Roch » = « MONTPELLIER SAINT-ROCH ») */
-fun sameStation(a: String, b: String): Boolean {
-    fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-    return a.isNotBlank() && n(a) == n(b)
+fun sameStation(a: String, b: String): Boolean = a.isNotBlank() && stationKey(a) == stationKey(b)
+
+private val SAINT = Regex("""\bsaint\b""")
+private val NOT_ALNUM = Regex("""[^a-z0-9]""")
+private val stationKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/**
+ * Nom de gare réduit à l'essentiel pour la comparaison (« MONTPELLIER SAINT-ROCH » → « montpellierstroch »).
+ * Gardé en mémoire : les mêmes noms sont comparés à chaque affichage de la liste des arrêts.
+ */
+private fun stationKey(s: String): String {
+    stationKeys[s]?.let { return it }
+    val key = TicketParser.fold(s).replace(SAINT, "st").replace(NOT_ALNUM, "")
+    if (stationKeys.size > 2000) stationKeys.clear()
+    stationKeys[s] = key
+    return key
 }
 
 /** Comparaison un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 », « Nîmes » = « Nîmes Centre ». */
 fun looseSameStation(a: String, b: String): Boolean {
     if (sameStation(a, b)) return true
-    fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-    val x = n(a); val y = n(b)
+    val x = stationKey(a); val y = stationKey(b)
     return x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))
 }
 

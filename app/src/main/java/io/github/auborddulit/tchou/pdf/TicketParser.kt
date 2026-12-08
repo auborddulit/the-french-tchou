@@ -279,6 +279,8 @@ object TicketParser {
     // ---------------------------------------------------------------- outils
 
     /** Minuscules, sans accents. */
+    private val MARKS = Regex("""\p{Mn}+""")
+
     fun fold(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{Mn}+"""), "")
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
 }

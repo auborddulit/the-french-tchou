@@ -224,7 +224,8 @@ fun TicketScreen(
             if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
             onClick = { addToCalendar(ctx, journey) }, icon = Icons.Outlined.CalendarMonth,
         )
-        if (repo.pdfFile(t) != null) {
+        val hasPdf = remember(t.id, t.pdfFile) { repo.pdfFile(t) != null }
+        if (hasPdf) {
             TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                 Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.accentText)
                 Spacer(Modifier.size(8.dp))

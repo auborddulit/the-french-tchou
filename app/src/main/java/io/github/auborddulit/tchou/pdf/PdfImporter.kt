@@ -30,7 +30,9 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -63,6 +65,7 @@ object PdfImporter {
 
     private const val SCAN_SCALE = 2.5f      // ≈ 180 dpi pour chercher le code
     private const val CODE_SIZE_PX = 1024f   // taille du code découpé
+    private const val MAX_PAGES = 20         // au-delà, ce n'est pas un billet : les pages suivantes sont ignorées
     private const val MAX_SCAN_PIXELS = 12_000_000f   // ≈ 48 Mo d'image : au-delà, on réduit l'échelle
 
     /** Dossier de travail des imports (vidé au début de chaque nouvel import). */
@@ -73,6 +76,10 @@ object PdfImporter {
     }
 
     suspend fun import(context: Context, uri: Uri, displayName: String?, dir: File): ImportResult = withContext(Dispatchers.IO) {
+        // PDFBox est préparé au premier import, et non au lancement de l'appli.
+        PDFBoxResourceLoader.init(context.applicationContext)
+        // Import annulé : on s'arrête à la page (ou à la bande de page) suivante.
+        val check: () -> Unit = { ensureActive() }
         val key = UUID.randomUUID().toString()
         val pdf = File(dir, "billet-$key.pdf")
         try {
@@ -93,13 +100,14 @@ object PdfImporter {
             try {
                 ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                     PdfRenderer(fd).use { renderer ->
-                        for (i in 0 until renderer.pageCount) {
+                        for (i in 0 until min(renderer.pageCount, MAX_PAGES)) {
+                            check()
                             val text = runCatching { extractText(doc, i + 1) }.getOrDefault("")
                             val out = File(dir, "code-$key-$i.png")
                             // 1. Le code est souvent une image intégrée au PDF : on la lit telle quelle.
                             val code = runCatching { findEmbeddedCode(doc, i, out) }.getOrNull()
                                 // 2. Sinon (code dessiné en vectoriel, comme sur les billets OUIGO), on cherche dans la page.
-                                ?: renderer.openPage(i).use { page -> findAndCropCode(page, out) }
+                                ?: renderer.openPage(i).use { page -> findAndCropCode(page, out, check) }
                             drafts += TicketDraft(i, TicketParser.parse(text), text, code?.first, code?.second)
                         }
                     }
@@ -269,7 +277,7 @@ object PdfImporter {
      * Le détecteur Aztec de ZXing part du centre de l'image : on fait donc glisser une
      * fenêtre sur la page pour qu'un code finisse au centre de l'une d'elles.
      */
-    private fun findAndCropCode(page: PdfRenderer.Page, out: File): Pair<String, File>? {
+    private fun findAndCropCode(page: PdfRenderer.Page, out: File, check: () -> Unit): Pair<String, File>? {
         // Page de très grand format (affiche, plan) : échelle réduite pour ne pas saturer la mémoire.
         val scale = min(SCAN_SCALE, sqrt(MAX_SCAN_PIXELS / (page.width.toFloat() * page.height)))
         val w = (page.width * scale).toInt()
@@ -280,7 +288,7 @@ object PdfImporter {
         val source = luminance(scan)
         scan.recycle()
 
-        val found = slidingSearch(source, w, h)
+        val found = slidingSearch(source, w, h, check)
             ?: tryReaders(source, TICKET_READERS)?.let { it to (0 to 0) }
             ?: tryReaders(source, listOf(QRCodeReader()))?.takeIf { isTicketQr(it) }?.let { it to (0 to 0) }
             ?: return null
@@ -315,13 +323,14 @@ object PdfImporter {
     }
 
     /** Code Aztec trouvé dans une fenêtre de la page, avec la position (x, y) de cette fenêtre. */
-    private fun slidingSearch(source: LuminanceSource, w: Int, h: Int): Pair<Result, Pair<Int, Int>>? {
+    private fun slidingSearch(source: LuminanceSource, w: Int, h: Int, check: () -> Unit): Pair<Result, Pair<Int, Int>>? {
         val aztec = listOf<Reader>(AztecReader())
         for (frac in listOf(0.30f, 0.45f, 0.22f)) {
             val win = (w * frac).toInt()
             val step = max(8, win / 6)
             var y = 0
             while (true) {
+                check()
                 var x = 0
                 while (true) {
                     val cw = min(win, w - x)
