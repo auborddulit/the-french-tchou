@@ -18,6 +18,7 @@ Horaires et temps réel :
 
 - Arrêts du train, récupérés une fois puis gardés hors ligne : ton trajet, l'origine et le terminus.
 - Retards et suppressions en temps réel, la veille, le jour et le lendemain du voyage.
+- Sur l'écran d'accueil, le jour du voyage : « À l'heure », retard ou « Supprimé » sur la carte du train, et mise en avant selon les heures réelles. L'accueil n'actualise le temps réel qu'à partir de 4 h le jour d'un voyage (au plus toutes les 2 minutes, tant qu'il est affiché) ; les autres jours, il ne télécharge rien. Avec l'open data, c'est le même fichier public pour tous ; avec l'API SNCF, le numéro et la date du train sont envoyés.
 - Position estimée du train sur le schéma de la ligne (d'après les horaires et les retards : la SNCF ne publie pas de position GPS).
 - Tableau des départs et arrivées de chaque gare, et gares favorites sur l'écran d'accueil.
 
