@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
     val c = LocalTchou.current
     val repo = ctx.app.settings
@@ -160,9 +160,14 @@ fun SettingsScreen(onBack: () -> Unit) {
             LinkRow("Restaurer une sauvegarde") { restorer.launch(arrayOf("application/zip", "application/octet-stream")) }
         }
 
+        SectionLabel("L'appli")
+        TCard(padding = 0.dp) {
+            LinkRow("À propos", onAbout)
+        }
+
         Text(
-            "The French Tchou ${BuildConfig.VERSION_NAME} · logiciel libre (GPL-3.0)\nSans Google, sans compte · horaires open data SNCF (ODbL)",
-            fontSize = 12.sp, lineHeight = 18.sp, color = c.muted, textAlign = TextAlign.Center,
+            "The French Tchou ${BuildConfig.VERSION_NAME}",
+            fontSize = 12.sp, color = c.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
         )
     }
