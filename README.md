@@ -49,7 +49,9 @@ Si les secrets du dépôt contiennent une clé, les APK sont signés avec elle :
 | `TCHOU_KEYSTORE_PASSWORD` | le mot de passe du keystore |
 | `TCHOU_KEY_ALIAS` | l'alias de la clé (keystore PKCS12 : même mot de passe que le keystore) |
 
-Sans ces secrets, ils sont signés avec une **clé de développement publique** (`keystore/dev.keystore`), utile seulement pour les essais.
+Sans ces secrets, la compilation du dépôt officiel s'arrête : aucun APK n'est publié sans la clé privée.
+
+Compilée ailleurs (sur ton ordinateur, dans une copie du dépôt), l'appli est signée avec une **clé de développement publique** (`keystore/dev.keystore`) et devient une appli d'essai à part, `io.github.auborddulit.tchou.dev`, qui s'installe à côté de la vraie sans pouvoir la remplacer.
 
 ## Compiler soi-même
 

@@ -62,12 +62,22 @@ jobs:
               fi
             else
               echo "DIAG fichier de cle: ouverture refusee (mot de passe faux ou fichier abime)"
+              KEY_OK=non
             fi
             echo "DIAG empreinte SHA-256 du fichier: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-12)"
             rm -f "$RUNNER_TEMP/ks.txt"
+            if [ "${KEY_OK:-oui}" = "non" ]; then
+              echo "::error::La clé privée ne s'ouvre pas : compilation arrêtée."
+              exit 1
+            fi
             echo "Signature avec la clé privée du dépôt."
+          elif [ "$GITHUB_REPOSITORY" = "auborddulit/the-french-tchou" ]; then
+            # Jamais d'APK officiel signé avec la clé de développement, que tout le monde possède.
+            echo "DIAG fichier de cle: secret TCHOU_KEYSTORE_BASE64 absent, compilation arretee"
+            echo "::error::Secret TCHOU_KEYSTORE_BASE64 absent : pas de publication sans la clé privée."
+            exit 1
           else
-            echo "Aucun secret TCHOU_KEYSTORE_BASE64 : signature avec la clé de développement."
+            echo "Copie du dépôt sans clé privée : appli d'essai (….tchou.dev), signée avec la clé de développement."
           fi
 
       - name: Compiler et tester

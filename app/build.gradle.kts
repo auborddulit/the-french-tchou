@@ -5,6 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// La vraie clé de signature (privée) n'existe que si TCHOU_KEYSTORE_FILE la désigne.
+val privateKeystore: File? = System.getenv("TCHOU_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
 android {
     namespace = "io.github.auborddulit.tchou"
     compileSdk = 35
@@ -15,16 +18,20 @@ android {
         targetSdk = 35
         versionCode = 13
         versionName = "0.5.1"
+        // Sans la clé privée, l'appli est une autre appli (« ….tchou.dev ») : un APK signé avec la
+        // clé de développement, que tout le monde possède, ne peut pas remplacer la vraie Tchou.
+        if (privateKeystore == null) {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
     }
 
     signingConfigs {
-        // Clé de développement, publique, pour que chaque APK compilé par GitHub
-        // puisse mettre à jour le précédent. Si les secrets TCHOU_KEYSTORE_* sont
-        // définis, la vraie clé (privée) est utilisée à la place.
+        // Avec les secrets TCHOU_KEYSTORE_*, la vraie clé (privée). Sinon, la clé de
+        // développement, publique, réservée aux essais (voir applicationIdSuffix plus haut).
         create("tchou") {
-            val ksFile = System.getenv("TCHOU_KEYSTORE_FILE")
-            if (ksFile != null && file(ksFile).exists()) {
-                storeFile = file(ksFile)
+            if (privateKeystore != null) {
+                storeFile = privateKeystore
                 storePassword = System.getenv("TCHOU_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("TCHOU_KEY_ALIAS")
                 keyPassword = System.getenv("TCHOU_KEY_PASSWORD")
