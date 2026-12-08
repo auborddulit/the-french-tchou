@@ -70,6 +70,7 @@ import androidx.compose.ui.text.withStyle
 import io.github.auborddulit.tchou.ui.theme.Outfit
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.Ticket
+import io.github.auborddulit.tchou.data.TripHighlight
 import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.ui.Pill
@@ -86,7 +87,7 @@ private sealed interface TripRow {
     data class Day(val title: String, val subtitle: String) : TripRow
     data class Connection(val station: String, val wait: Duration) : TripRow
     /** Un train : un billet, ou ceux de plusieurs passagers qui voyagent ensemble. */
-    data class Item(val tickets: List<Ticket>) : TripRow
+    data class Item(val tickets: List<Ticket>, val highlight: TripHighlight? = null) : TripRow
 }
 
 private val FR = Locale.FRENCH
@@ -104,7 +105,7 @@ fun dayLabel(d: LocalDate?, today: LocalDate = LocalDate.now(Ticket.ZONE)): Pair
     }
 }
 
-private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
+private fun buildRows(list: List<Ticket>, past: Boolean, now: LocalDateTime): List<TripRow> {
     val chrono = list.sortedWith(compareBy<Ticket>({ it.departure ?: LocalDateTime.MAX }, { it.createdAt }))
     // Attente avant chaque billet qui suit une correspondance, y compris quand elle passe minuit
     // (dans « Passés », affichés du plus récent au plus ancien, seulement dans la même journée).
@@ -114,13 +115,15 @@ private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
         if (!past || chrono[i - 1].localDate == chrono[i].localDate) waits[chrono[i].id] = wait
     }
     val sorted = if (past) chrono.reversed() else chrono
+    // Un seul train mis en avant, jamais dans « Passés ».
+    val featured = if (past) null else TripHighlight.featured(groupByTrain(sorted), now)?.let { (i, h) -> groupByTrain(sorted)[i][0].id to h }
     val rows = mutableListOf<TripRow>()
     sorted.groupBy { it.localDate }.forEach { (day, tickets) ->
         val (t, s) = dayLabel(day)
         rows += TripRow.Day(t, s)
         groupByTrain(tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))).forEach { group ->
             group.firstNotNullOfOrNull { waits[it.id] }?.let { rows += TripRow.Connection(group[0].from, it) }
-            rows += TripRow.Item(group)
+            rows += TripRow.Item(group, featured?.takeIf { it.first == group[0].id }?.second)
         }
     }
     return rows
@@ -161,7 +164,7 @@ fun TripsScreen(
     val past = remember(tickets, now) { tickets.filter { it.isPast(now) } }
     // Plusieurs passagers sur un même train comptent pour un voyage.
     val upcomingTrains = remember(upcoming) { groupByTrain(upcoming).size }
-    val rows = remember(tickets, showPast, now) { buildRows(if (showPast) past else upcoming, showPast) }
+    val rows = remember(tickets, showPast, now) { buildRows(if (showPast) past else upcoming, showPast, now) }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
@@ -249,7 +252,7 @@ fun TripsScreen(
                             fontSize = 13.sp, color = c.muted,
                         )
                     }
-                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets) { onOpen(row.tickets[0].id) } }
+                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets, row.highlight) { onOpen(row.tickets[0].id) } }
                 }
             }
         }
@@ -265,7 +268,7 @@ fun TripsScreen(
 
 /** Carte d'un train. [travellers] : le billet, ou ceux des passagers qui voyagent ensemble. */
 @Composable
-fun TripCard(travellers: List<Ticket>, onClick: () -> Unit) {
+fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, onClick: () -> Unit) {
     val c = LocalTchou.current
     val t = travellers[0]
     fun details(x: Ticket) = buildList {
@@ -273,11 +276,17 @@ fun TripCard(travellers: List<Ticket>, onClick: () -> Unit) {
         if (x.seat.isNotBlank()) add("Place ${x.seat}")
         if (x.coach.isBlank() && x.seat.isBlank() && x.travelClass.isNotBlank()) add("Classe ${x.travelClass}")
     }.joinToString(" · ")
-    TCard(onClick = onClick) {
+    // L'étiquette fait partie de la carte : le lecteur d'écran la lit avec elle.
+    TCard(onClick = onClick, accentBorder = highlight != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Pill(t.title, icon = Icons.Outlined.Train)
             Spacer(Modifier.weight(1f))
-            t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.muted) }
+            if (highlight != null) {
+                Text(
+                    highlight.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onAccent,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            } else t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.muted) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             StopLine(Ticket.formatTime(t.depTime), t.from.ifBlank { "Départ" }, filled = false)
