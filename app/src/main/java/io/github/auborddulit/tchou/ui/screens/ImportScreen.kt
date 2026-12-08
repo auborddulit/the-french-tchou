@@ -191,7 +191,7 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                     )
                     PrimaryButton(
                         if (s.isLast) "Enregistrer" else "Enregistrer · suivant",
-                        enabled = !saving,
+                        enabled = !saving && s.forms[s.index].valid,
                         onClick = {
                             saving = true
                             scope.launch {
@@ -220,8 +220,8 @@ fun TicketFormFields(form: TicketForm, onChange: (TicketForm) -> Unit) {
         }
         Field("Départ", form.from, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(from = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Heure de départ", form.departureTime, Modifier.weight(1f)) { onChange(form.copy(departureTime = it)) }
-            Field("Heure d'arrivée", form.arrivalTime, Modifier.weight(1f)) { onChange(form.copy(arrivalTime = it)) }
+            Field("Heure de départ", form.departureTime, Modifier.weight(1f), error = !form.departureValid) { onChange(form.copy(departureTime = it)) }
+            Field("Heure d'arrivée", form.arrivalTime, Modifier.weight(1f), error = !form.arrivalValid) { onChange(form.copy(arrivalTime = it)) }
         }
         Field("Arrivée", form.to, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(to = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -233,6 +233,10 @@ fun TicketFormFields(form: TicketForm, onChange: (TicketForm) -> Unit) {
             Field("Prix", form.price, Modifier.weight(1f)) { onChange(form.copy(price = it)) }
         }
         Field("Passager", form.passenger, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(passenger = it)) }
+        if (!form.valid) Text(
+            "Corrige la date ou l'heure en rouge pour pouvoir enregistrer (par exemple 08/12/2026 et 14h05).",
+            fontSize = 13.sp, color = LocalTchou.current.late,
+        )
     }
 }
 

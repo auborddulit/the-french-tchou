@@ -15,7 +15,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.zip.ZipFile
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /** Un arrêt d'un trajet, tel qu'il est dans les horaires prévus. Heures en secondes depuis minuit (peut dépasser 24 h). */
 data class GtfsStop(val seq: Int, val uic: String, val name: String, val arrival: Int, val departure: Int)
@@ -40,6 +43,11 @@ class GtfsStore(private val context: Context) {
         const val GTFS_URL = "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip"
         private const val DB_NAME = "horaires-sncf.db"
         private val YMD = DateTimeFormatter.BASIC_ISO_DATE
+        private val PARIS = java.time.ZoneId.of("Europe/Paris")
+        private val NOT_ALNUM = Regex("""[^a-z0-9]+""")
+
+        /** Nom de gare pour la recherche : minuscules, sans accents, mots séparés par une espace. */
+        fun searchKey(name: String): String = TicketParser.fold(name).replace(NOT_ALNUM, " ").trim()
 
         /** « StopPoint:OCEOUIGO-87784009 » → « OUIGO » ; « StopArea:OCE87784009 » → code UIC. */
         fun modeFromStopId(stopId: String): String {
@@ -68,6 +76,9 @@ class GtfsStore(private val context: Context) {
     private val dbFile: File get() = context.getDatabasePath(DB_NAME)
     private var db: SQLiteDatabase? = null
 
+    /** Les lectures se partagent la base ; la mise à jour attend qu'elles soient finies avant de la remplacer. */
+    private val rw = ReentrantReadWriteLock()
+
     @Synchronized
     private fun open(): SQLiteDatabase? {
         db?.let { if (it.isOpen) return it }
@@ -75,10 +86,10 @@ class GtfsStore(private val context: Context) {
         return runCatching { SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY) }.getOrNull()?.also { db = it }
     }
 
-    val isReady: Boolean get() = open() != null
-
     /** Date de publication et dernier jour couvert par les horaires importés. */
-    fun info(): Pair<LocalDate, LocalDate>? {
+    fun info(): Pair<LocalDate, LocalDate>? = rw.read { infoLocked() }
+
+    private fun infoLocked(): Pair<LocalDate, LocalDate>? {
         val d = open() ?: return null
         return runCatching {
             d.rawQuery("SELECT published, valid_until FROM info LIMIT 1", null).use { c ->
@@ -88,7 +99,9 @@ class GtfsStore(private val context: Context) {
         }.getOrNull()
     }
 
-    fun importedAt(): Long = runCatching {
+    fun importedAt(): Long = rw.read { importedAtLocked() }
+
+    private fun importedAtLocked(): Long = runCatching {
         open()?.rawQuery("SELECT imported_at FROM info LIMIT 1", null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else 0L } ?: 0L
     }.getOrDefault(0L)
 
@@ -129,10 +142,12 @@ class GtfsStore(private val context: Context) {
         val tmp = File(dbFile.parentFile, "$DB_NAME.tmp").apply { parentFile?.mkdirs(); delete() }
         try {
             buildDatabase(zip, tmp, progress)
-            synchronized(this@GtfsStore) {
-                db?.close(); db = null
-                File(dbFile.path + "-journal").delete()
-                if (!tmp.renameTo(dbFile)) throw java.io.IOException("Impossible d'enregistrer les horaires.")
+            rw.write {
+                synchronized(this@GtfsStore) {
+                    db?.close(); db = null
+                    File(dbFile.path + "-journal").delete()
+                    if (!tmp.renameTo(dbFile)) throw java.io.IOException("Impossible d'enregistrer les horaires.")
+                }
             }
         } finally {
             tmp.delete()
@@ -194,8 +209,8 @@ class GtfsStore(private val context: Context) {
                 d.beginTransaction()
                 try {
                     // Version et validité
-                    var published = LocalDate.now().format(YMD)
-                    var until = LocalDate.now().plusMonths(1).format(YMD)
+                    var published = LocalDate.now(PARIS).format(YMD)
+                    var until = LocalDate.now(PARIS).plusMonths(1).format(YMD)
                     z.eachRow("feed_info.txt") { i, r ->
                         r.col(i, "feed_start_date").takeIf { it.isNotBlank() }?.let { published = it }
                         r.col(i, "feed_end_date").takeIf { it.isNotBlank() }?.let { until = it }
@@ -211,7 +226,7 @@ class GtfsStore(private val context: Context) {
                         val name = r.col(i, "stop_name")
                         stopIns.bindLong(1, uicOf(r.col(i, "stop_id")).toLongOrNull() ?: return@eachRow)
                         stopIns.bindString(2, name)
-                        stopIns.bindString(3, TicketParser.fold(name).replace(Regex("""[^a-z0-9]+"""), " ").trim())
+                        stopIns.bindString(3, searchKey(name))
                         stopIns.executeInsert()
                     }
 
@@ -288,7 +303,9 @@ class GtfsStore(private val context: Context) {
             arrayOf(ymd(date).toString(), number),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getInt(0) to c.getString(1)) } }
 
-    fun stopsOf(tid: Int): List<GtfsStop> {
+    fun stopsOf(tid: Int): List<GtfsStop> = rw.read { stopsOfLocked(tid) }
+
+    private fun stopsOfLocked(tid: Int): List<GtfsStop> {
         val d = open() ?: return emptyList()
         return d.rawQuery(
             "SELECT x.seq, x.uic, COALESCE(s.name, x.uic), x.arr, x.dep FROM times x LEFT JOIN stops s ON s.uic = x.uic WHERE x.tid = ? ORDER BY x.seq",
@@ -304,7 +321,10 @@ class GtfsStore(private val context: Context) {
      * Essaie aussi la veille (train parti avant minuit) et le numéro voisin
      * (un train change parfois de parité en route : 7882 ↔ 7883).
      */
-    fun findTrip(number: String, date: LocalDate, from: String, to: String, same: (String, String) -> Boolean): FoundTrip? {
+    fun findTrip(number: String, date: LocalDate, from: String, to: String, same: (String, String) -> Boolean): FoundTrip? =
+        rw.read { findTripLocked(number, date, from, to, same) }
+
+    private fun findTripLocked(number: String, date: LocalDate, from: String, to: String, same: (String, String) -> Boolean): FoundTrip? {
         val d = open() ?: return null
         val n = number.toIntOrNull()
         val numbers = listOfNotNull(number, n?.let { (if (it % 2 == 0) it + 1 else it - 1).toString() })
@@ -312,7 +332,7 @@ class GtfsStore(private val context: Context) {
         var candidates = 0
         for (num in numbers) for (day in listOf(date, date.minusDays(1))) {
             for ((tid, tripId) in tripsOn(d, num, day)) {
-                val stops = stopsOf(tid)
+                val stops = stopsOfLocked(tid)
                 if (stops.isEmpty()) continue
                 val i = stops.indexOfFirst { same(it.name, from) }
                 val j = stops.indexOfLast { same(it.name, to) }
@@ -325,12 +345,11 @@ class GtfsStore(private val context: Context) {
         return if (candidates == 1) fallback else null
     }
 
-    fun stationName(uic: String): String? = open()?.rawQuery("SELECT name FROM stops WHERE uic = ?", arrayOf(uic))
-        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    fun searchStations(query: String, limit: Int = 8): List<Pair<String, String>> = rw.read { searchStationsLocked(query, limit) }
 
-    fun searchStations(query: String, limit: Int = 8): List<Pair<String, String>> {
+    private fun searchStationsLocked(query: String, limit: Int): List<Pair<String, String>> {
         val d = open() ?: return emptyList()
-        val q = TicketParser.fold(query).replace(Regex("""[^a-z0-9]+"""), " ").trim()
+        val q = searchKey(query)
         if (q.isEmpty()) return emptyList()
         return d.rawQuery(
             "SELECT uic, name FROM stops WHERE fold LIKE ? ORDER BY (fold LIKE ?) DESC, length(name) LIMIT ${limit.coerceIn(1, 50)}",
@@ -342,7 +361,10 @@ class GtfsStore(private val context: Context) {
      * Passages en gare [uic] entre [from] et [from] + [hours] heures.
      * Les trajets de la veille qui passent après minuit (heures > 24 h) sont inclus.
      */
-    fun passages(uic: String, arrivals: Boolean, from: LocalDateTime, hours: Int = 4, limit: Int = 40): List<GtfsPassage> {
+    fun passages(uic: String, arrivals: Boolean, from: LocalDateTime, hours: Int = 4, limit: Int = 40): List<GtfsPassage> =
+        rw.read { passagesLocked(uic, arrivals, from, hours, limit) }
+
+    private fun passagesLocked(uic: String, arrivals: Boolean, from: LocalDateTime, hours: Int, limit: Int): List<GtfsPassage> {
         val d = open() ?: return emptyList()
         val col = if (arrivals) "arr" else "dep"
         // Départ : on ignore le terminus (on n'y monte pas). Arrivée : on ignore l'origine.

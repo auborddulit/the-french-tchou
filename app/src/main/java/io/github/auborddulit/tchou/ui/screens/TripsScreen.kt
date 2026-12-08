@@ -37,6 +37,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,17 +102,21 @@ fun dayLabel(d: LocalDate?, today: LocalDate = LocalDate.now(Ticket.ZONE)): Pair
 }
 
 private fun buildRows(list: List<Ticket>, past: Boolean): List<TripRow> {
-    val sorted = list.sortedWith(compareBy<Ticket>({ it.departure ?: java.time.LocalDateTime.MAX }, { it.createdAt }))
-        .let { if (past) it.reversed() else it }
+    val chrono = list.sortedWith(compareBy<Ticket>({ it.departure ?: LocalDateTime.MAX }, { it.createdAt }))
+    // Attente avant chaque billet qui suit une correspondance, y compris quand elle passe minuit
+    // (dans « Passés », affichés du plus récent au plus ancien, seulement dans la même journée).
+    val waits = HashMap<String, Duration>()
+    for (i in 1 until chrono.size) {
+        val wait = connectionWait(chrono[i - 1], chrono[i]) ?: continue
+        if (!past || chrono[i - 1].localDate == chrono[i].localDate) waits[chrono[i].id] = wait
+    }
+    val sorted = if (past) chrono.reversed() else chrono
     val rows = mutableListOf<TripRow>()
     sorted.groupBy { it.localDate }.forEach { (day, tickets) ->
         val (t, s) = dayLabel(day)
         rows += TripRow.Day(t, s)
-        val ordered = tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))
-        ordered.forEachIndexed { i, ticket ->
-            val prev = ordered.getOrNull(i - 1)
-            val wait = prev?.let { connectionWait(it, ticket) }
-            if (wait != null) rows += TripRow.Connection(ticket.from, wait)
+        tickets.sortedWith(compareBy({ it.departure }, { it.createdAt })).forEach { ticket ->
+            waits[ticket.id]?.let { rows += TripRow.Connection(ticket.from, it) }
             rows += TripRow.Item(ticket)
         }
     }
@@ -132,9 +142,21 @@ fun TripsScreen(
         }
     }
 
-    val upcoming = remember(tickets) { tickets.filterNot { it.isPast() } }
-    val past = remember(tickets) { tickets.filter { it.isPast() } }
-    val rows = remember(tickets, showPast) { buildRows(if (showPast) past else upcoming, showPast) }
+    // L'heure avance : un voyage terminé passe dans « Passés » (et « Demain » devient « Aujourd'hui »)
+    // sans attendre que la liste change. Seulement quand l'écran est visible.
+    var now by remember { mutableStateOf(LocalDateTime.now(Ticket.ZONE)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now(Ticket.ZONE)
+                delay(60_000)
+            }
+        }
+    }
+    val upcoming = remember(tickets, now) { tickets.filterNot { it.isPast(now) } }
+    val past = remember(tickets, now) { tickets.filter { it.isPast(now) } }
+    val rows = remember(tickets, showPast, now) { buildRows(if (showPast) past else upcoming, showPast) }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()

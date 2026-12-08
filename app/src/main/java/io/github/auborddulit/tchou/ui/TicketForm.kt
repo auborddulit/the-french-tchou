@@ -1,5 +1,6 @@
 package io.github.auborddulit.tchou.ui
 
+import androidx.compose.runtime.saveable.listSaver
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.pdf.ParsedTicket
 import java.time.LocalDate
@@ -22,7 +23,11 @@ data class TicketForm(
     val price: String = "",
 ) {
     val dateValid: Boolean get() = parseDate(date) != null
-    val timesValid: Boolean get() = Ticket.parseTime(departureTime) != null
+    val departureValid: Boolean get() = departureTime.isBlank() || Ticket.parseTime(departureTime) != null
+    val arrivalValid: Boolean get() = arrivalTime.isBlank() || Ticket.parseTime(arrivalTime) != null
+
+    /** Enregistrable : une date ou une heure remplie mais incomprise serait enregistrée vide, sans prévenir. */
+    val valid: Boolean get() = (date.isBlank() || dateValid) && departureValid && arrivalValid
 
     fun toTicket(base: Ticket): Ticket = base.copy(
         operator = operator.trim(),
@@ -41,6 +46,19 @@ data class TicketForm(
     )
 
     companion object {
+        /** Pour garder la saisie en cours quand l'écran est recréé (rotation du téléphone…). */
+        val Saver = listSaver<TicketForm, String>(
+            save = {
+                listOf(
+                    it.operator, it.trainNumber, it.date, it.departureTime, it.arrivalTime, it.from, it.to,
+                    it.coach, it.seat, it.travelClass, it.reference, it.passenger, it.price,
+                )
+            },
+            restore = { v ->
+                TicketForm(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12])
+            },
+        )
+
         private val FR = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
         fun parseDate(s: String): LocalDate? {

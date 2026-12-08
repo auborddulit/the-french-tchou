@@ -58,7 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
@@ -189,13 +192,18 @@ fun TicketScreen(
                 if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
             }
             var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
-            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
-                // Rechargé toutes les 2 minutes tant que l'écran est ouvert (la position avance entre deux).
-                var first = true
-                while (ctx.app.trains.realtimeUseful(t)) {
-                    realtime = runCatching { ctx.app.trains.realtime(t, force = !first) }.getOrNull() ?: realtime
-                    first = false
-                    kotlinx.coroutines.delay(120_000)
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, lifecycle) {
+                // Rechargé toutes les 2 minutes tant que l'écran est visible (la position avance entre deux).
+                // Appli en arrière-plan : on arrête, pour ne rien télécharger sans que ce soit vu ;
+                // au retour, on recharge tout de suite (sauf si le dernier temps réel a moins de 2 minutes).
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    var first = true
+                    while (ctx.app.trains.realtimeUseful(t)) {
+                        realtime = runCatching { ctx.app.trains.realtime(t, force = !first) }.getOrNull() ?: realtime
+                        first = false
+                        kotlinx.coroutines.delay(120_000)
+                    }
                 }
             }
             val stops = t.stops
@@ -216,7 +224,8 @@ fun TicketScreen(
             if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
             onClick = { addToCalendar(ctx, journey) }, icon = Icons.Outlined.CalendarMonth,
         )
-        if (repo.pdfFile(t) != null) {
+        val hasPdf = remember(t.id, t.pdfFile) { repo.pdfFile(t) != null }
+        if (hasPdf) {
             TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                 Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.accentText)
                 Spacer(Modifier.size(8.dp))

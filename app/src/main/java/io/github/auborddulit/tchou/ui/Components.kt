@@ -179,3 +179,14 @@ fun Dot(size: Dp, filled: Boolean) {
             .border(2.dp, c.accent, CircleShape)
     )
 }
+
+/** Couleurs des champs de saisie sur une carte (clé API, recherche de gare). */
+@Composable
+fun tchouFieldColors(): androidx.compose.material3.TextFieldColors {
+    val c = LocalTchou.current
+    return androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
+        focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
+        focusedTextColor = c.text, unfocusedTextColor = c.text,
+    )
+}

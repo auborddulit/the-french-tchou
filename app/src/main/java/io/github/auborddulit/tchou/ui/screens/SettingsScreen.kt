@@ -14,7 +14,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +80,7 @@ import io.github.auborddulit.tchou.ui.SectionLabel
 import io.github.auborddulit.tchou.ui.Segmented
 import io.github.auborddulit.tchou.ui.TCard
 import io.github.auborddulit.tchou.ui.TopBar
+import io.github.auborddulit.tchou.ui.tchouFieldColors
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
 import io.github.auborddulit.tchou.ui.theme.accentSwatch
 import kotlinx.coroutines.launch
@@ -318,7 +318,7 @@ private fun ApiKeyFields() {
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var key by remember(s.apiKey) { mutableStateOf(s.apiKey) }
+    var key by androidx.compose.runtime.saveable.rememberSaveable(s.apiKey) { mutableStateOf(s.apiKey) }
     var show by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
@@ -339,11 +339,7 @@ private fun ApiKeyFields() {
                     Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (show) "Masquer la clé" else "Afficher la clé", tint = c.muted)
                 }
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
-                focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
-                focusedTextColor = c.text, unfocusedTextColor = c.text,
-            ),
+            colors = tchouFieldColors(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
@@ -403,11 +399,7 @@ private fun StationSearch(onPick: (StationHit) -> Unit) {
             value = query, onValueChange = { query = it }, singleLine = true,
             label = { Text("Ajouter une gare") }, modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
-                focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted, cursorColor = c.accent,
-                focusedTextColor = c.text, unfocusedTextColor = c.text,
-            ),
+            colors = tchouFieldColors(),
         )
         IconButton(onClick = {
             if (query.isNotBlank()) scope.launch {

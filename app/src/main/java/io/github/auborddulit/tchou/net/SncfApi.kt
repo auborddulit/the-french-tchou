@@ -47,7 +47,7 @@ data class RealtimeInfo(
     val stops: List<StopUpdate>,
     /** false : la source n'a aucune information sur ce train (ni retard, ni « à l'heure »). */
     val known: Boolean = true,
-    val fetchedAt: LocalDateTime = LocalDateTime.now(),
+    val fetchedAt: LocalDateTime = LocalDateTime.now(io.github.auborddulit.tchou.data.Ticket.ZONE),
 ) {
     fun updateFor(station: String): StopUpdate? = stops.firstOrNull { sameStation(it.name, station) }
 }
@@ -149,6 +149,9 @@ class SncfApi(private val token: String) : TrainSource {
     // départs de sa gare de montée, en comparant son numéro (trip_short_name).
 
     private val stationCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Première gare de chaque train déjà vu dans un tableau des arrivées (une demande par train, une seule fois). */
+    private val originCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Identifiant SNCF (stop_area) d'une gare à partir de son nom. */
     suspend fun stationId(name: String): String? {
@@ -314,11 +317,14 @@ class SncfApi(private val token: String) : TrainSource {
             rows.map { row ->
                 async {
                     val origin = row.vehicleJourneyId?.let { id ->
-                        limit.withPermit {
+                        originCache[id] ?: limit.withPermit {
                             runCatching {
                                 get("vehicle_journeys/${enc(id)}", mapOf("depth" to "2")).a("vehicle_journeys")
                                     .firstOrNull()?.let { parseStops(it).firstOrNull()?.name }
                             }.getOrNull()
+                        }?.also { name ->
+                            if (originCache.size > 500) originCache.clear()
+                            originCache[id] = name
                         }
                     }
                     row.copy(place = origin.orEmpty())

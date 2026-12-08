@@ -1,7 +1,7 @@
 package io.github.auborddulit.tchou.opendata
 
 import io.github.auborddulit.tchou.data.Ticket
-import io.github.auborddulit.tchou.data.sameStation
+import io.github.auborddulit.tchou.data.looseSameStation
 import io.github.auborddulit.tchou.net.BoardRow
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.net.RunStop
@@ -29,6 +29,8 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
     companion object {
         const val PREFIX = "uic:"
         private val YMD = DateTimeFormatter.BASIC_ISO_DATE
+        /** Numéro du train dans un trip_id du flux (« OCESN6201F… »). */
+        private val TRIP_NUMBER = Regex("""^OCESN(\d+)""")
 
         /** Noms des horaires open data parfois en capitales (« FIGUERES-VILAFANT ») : on les adoucit. */
         fun pretty(name: String): String {
@@ -38,35 +40,37 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         }
 
         /** Comparaison de gares un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 ». */
-        fun looseSame(a: String, b: String): Boolean {
-            if (sameStation(a, b)) return true
-            fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-            val x = n(a); val y = n(b)
-            return x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))
-        }
+        fun looseSame(a: String, b: String): Boolean = looseSameStation(a, b)
     }
-
-    val ready: Boolean get() = store.isReady
 
     // ------------------------------------------------------------------ temps réel (gardé 2 minutes)
 
     private val rtLock = Mutex()
-    private var rtCache: Map<String, RtTrip> = emptyMap()
+    /** Le flux, rangé une fois pour toutes : par trajet et jour, et par numéro de train et jour. */
+    private class Feed(val byTrip: Map<String, RtTrip>, val byNumber: Map<String, RtTrip>)
+
+    private val noFeed = Feed(emptyMap(), emptyMap())
+    private var rtCache: Feed = noFeed
     private var rtAt = 0L
 
-    private suspend fun realtimeFeed(): Map<String, RtTrip> = rtLock.withLock {
+    private suspend fun realtimeFeed(): Feed = rtLock.withLock {
         if (System.currentTimeMillis() - rtAt > 120_000) {
-            rtCache = GtfsRealtime.fetch().values.associateBy { "${it.tripId}|${it.startDate}" }
+            val trips = GtfsRealtime.fetch()
+            val byNumber = HashMap<String, RtTrip>()
+            for (t in trips) {
+                val number = TRIP_NUMBER.find(t.tripId)?.groupValues?.get(1) ?: continue
+                byNumber.putIfAbsent("$number|${t.startDate}", t)
+            }
+            rtCache = Feed(trips.associateBy { "${it.tripId}|${it.startDate}" }, byNumber)
             rtAt = System.currentTimeMillis()
         }
         rtCache
     }
 
-    private fun rtFor(feed: Map<String, RtTrip>, tripId: String, number: String, serviceDate: LocalDate): RtTrip? {
+    private fun rtFor(feed: Feed, tripId: String, number: String, serviceDate: LocalDate): RtTrip? {
         val day = serviceDate.format(YMD)
-        feed["$tripId|$day"]?.let { return it }
         // Repli : même numéro de train, même jour (trajets ajoutés ou renumérotés dans le flux).
-        return feed.values.firstOrNull { it.startDate == day && Regex("""^OCESN(\d+)""").find(it.tripId)?.groupValues?.get(1) == number }
+        return feed.byTrip["$tripId|$day"] ?: feed.byNumber["$number|$day"]
     }
 
     private fun localTime(epoch: Long): LocalTime = Instant.ofEpochSecond(epoch).atZone(Ticket.ZONE).toLocalTime()
@@ -129,7 +133,7 @@ class OpenDataSource(private val store: GtfsStore) : TrainSource {
         val uic = stationId.removePrefix(PREFIX)
         val passages = withContext(Dispatchers.IO) { store.passages(uic, arrivals, from, hours = 4, limit = count) }
         // Le temps réel est un plus : sans réseau, on affiche les horaires prévus.
-        val feed = runCatching { realtimeFeed() }.getOrDefault(emptyMap())
+        val feed = runCatching { realtimeFeed() }.getOrDefault(noFeed)
         return withContext(Dispatchers.IO) {
             passages.map { p ->
                 val planned = p.serviceDate.atStartOfDay().plusSeconds(p.seconds.toLong())

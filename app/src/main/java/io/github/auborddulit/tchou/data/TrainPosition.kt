@@ -75,7 +75,7 @@ fun trainTimeline(t: Ticket, stops: List<TrainStop>, rt: RealtimeInfo?): TrainTi
     if (base.any { it == null }) return null
 
     // Ancre : le départ du billet à sa gare de montée (sinon, la première gare le jour du billet).
-    val b = stops.indexOfFirst { sameStation(it.name, t.from) }
+    val b = stops.indexOfStation(t.from)
     val start: LocalDateTime = if (b >= 0) anchor.minusMinutes(base[b]!!.second)
     else anchor.toLocalDate().atStartOfDay()
 

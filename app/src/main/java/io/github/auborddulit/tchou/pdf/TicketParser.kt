@@ -252,7 +252,7 @@ object TicketParser {
     private fun isRef(s: String) = s.any { it.isLetter() } && s.any { it.isDigit() }
 
     fun passenger(lines: List<String>): String {
-        // « VAN CUTSEM TANGUY - Adulte »
+        // « DUPONT MARIE - Adulte »
         val withCategory = Regex("""^([A-ZÀ-Ÿ'’ -]{3,}?)\s+-\s+(?:Adulte|Enfant|Jeune|Senior|Bébé|Bebe)""")
         lines.firstNotNullOfOrNull { withCategory.find(it)?.groupValues?.get(1) }?.let { return prettyName(it) }
         // « MON BILLET » puis NOM / PRÉNOM sur deux lignes (TER)
@@ -279,6 +279,8 @@ object TicketParser {
     // ---------------------------------------------------------------- outils
 
     /** Minuscules, sans accents. */
+    private val MARKS = Regex("""\p{Mn}+""")
+
     fun fold(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("""\p{Mn}+"""), "")
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
 }

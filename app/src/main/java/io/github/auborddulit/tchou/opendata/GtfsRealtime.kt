@@ -26,14 +26,14 @@ object GtfsRealtime {
 
     const val TRIP_UPDATES_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates"
 
-    suspend fun fetch(): Map<String, RtTrip> = withContext(Dispatchers.IO) {
+    suspend fun fetch(): List<RtTrip> = withContext(Dispatchers.IO) {
         val conn = URL(TRIP_UPDATES_URL).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 30_000
         try {
             if (conn.responseCode !in 200..299) throw IOException("Le flux temps réel a répondu ${conn.responseCode}.")
             val bytes = conn.inputStream.use { it.readBytes() }
-            parse(bytes).associateBy { it.tripId }
+            parse(bytes)
         } finally {
             conn.disconnect()
         }
@@ -56,14 +56,21 @@ object GtfsRealtime {
             }
         }
         fun tag(): Pair<Int, Int> { val t = varint(); return (t ushr 3).toInt() to (t and 7).toInt() }
-        fun sub(): Reader { val len = varint().toInt(); val r = Reader(b, pos, pos + len); pos += len; return r }
-        fun string(): String { val len = varint().toInt(); val s = String(b, pos, len, Charsets.UTF_8); pos += len; return s }
+        /** Longueur d'un champ, refusée si elle dépasse ce qui reste à lire (flux coupé ou abîmé). */
+        private fun length(): Int {
+            val len = varint()
+            if (len < 0 || len > end - pos) throw IOException("protobuf tronqué")
+            return len.toInt()
+        }
+        private fun advance(n: Int) { if (n > end - pos) throw IOException("protobuf tronqué"); pos += n }
+        fun sub(): Reader { val len = length(); val r = Reader(b, pos, pos + len); pos += len; return r }
+        fun string(): String { val len = length(); val s = String(b, pos, len, Charsets.UTF_8); pos += len; return s }
         fun skip(wire: Int) {
             when (wire) {
                 0 -> varint()
-                1 -> pos += 8
-                2 -> { val len = varint().toInt(); pos += len }
-                5 -> pos += 4
+                1 -> advance(8)
+                2 -> advance(length())
+                5 -> advance(4)
                 else -> throw IOException("type protobuf inconnu $wire")
             }
         }

@@ -4,9 +4,39 @@ import io.github.auborddulit.tchou.pdf.TicketParser
 import java.time.Duration
 
 /** Deux noms de gare désignent-ils la même gare ? (« Montpellier St Roch » = « MONTPELLIER SAINT-ROCH ») */
-fun sameStation(a: String, b: String): Boolean {
-    fun n(s: String) = TicketParser.fold(s).replace(Regex("""\bsaint\b"""), "st").replace(Regex("""[^a-z0-9]"""), "")
-    return a.isNotBlank() && n(a) == n(b)
+fun sameStation(a: String, b: String): Boolean = a.isNotBlank() && stationKey(a) == stationKey(b)
+
+private val SAINT = Regex("""\bsaint\b""")
+private val NOT_ALNUM = Regex("""[^a-z0-9]""")
+private val stationKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/**
+ * Nom de gare réduit à l'essentiel pour la comparaison (« MONTPELLIER SAINT-ROCH » → « montpellierstroch »).
+ * Gardé en mémoire : les mêmes noms sont comparés à chaque affichage de la liste des arrêts.
+ */
+private fun stationKey(s: String): String {
+    stationKeys[s]?.let { return it }
+    val key = TicketParser.fold(s).replace(SAINT, "st").replace(NOT_ALNUM, "")
+    if (stationKeys.size > 2000) stationKeys.clear()
+    stationKeys[s] = key
+    return key
+}
+
+/** Comparaison un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 », « Nîmes » = « Nîmes Centre ». */
+fun looseSameStation(a: String, b: String): Boolean {
+    if (sameStation(a, b)) return true
+    val x = stationKey(a); val y = stationKey(b)
+    return x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))
+}
+
+/**
+ * Position de la gare [name] (telle qu'écrite sur le billet) parmi les arrêts du train : le nom exact
+ * d'abord, sinon la comparaison souple, celle qui a servi à trouver le train. -1 si elle n'y est pas.
+ */
+fun List<TrainStop>.indexOfStation(name: String, last: Boolean = false): Int {
+    fun pick(same: (String, String) -> Boolean) =
+        if (last) indexOfLast { same(it.name, name) } else indexOfFirst { same(it.name, name) }
+    return pick(::sameStation).takeIf { it >= 0 } ?: pick(::looseSameStation)
 }
 
 /** Attente entre deux billets s'ils forment une correspondance (même gare, moins de 8 h), sinon null. */

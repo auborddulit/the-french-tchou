@@ -42,6 +42,9 @@ import io.github.auborddulit.tchou.data.TrainPosition
 import io.github.auborddulit.tchou.data.TrainTimeline
 import io.github.auborddulit.tchou.data.trainTimeline
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -59,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TrainStop
-import io.github.auborddulit.tchou.data.sameStation
+import io.github.auborddulit.tchou.data.indexOfStation
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.ui.TCard
 import io.github.auborddulit.tchou.ui.theme.LocalTchou
@@ -78,8 +81,8 @@ private sealed interface StopItem {
 
 /** Le trajet du voyageur en entier, plus l'origine et le terminus du train ; les autres arrêts sont résumés. */
 private fun buildItems(t: Ticket, stops: List<TrainStop>): List<StopItem> {
-    val i = stops.indexOfFirst { sameStation(it.name, t.from) }
-    val j = stops.indexOfLast { sameStation(it.name, t.to) }
+    val i = stops.indexOfStation(t.from)
+    val j = stops.indexOfStation(t.to, last = true)
     if (i < 0 || j <= i) return stops.mapIndexed { k, s -> StopItem.Stop(s, Kind.RIDE, k) }
     val out = mutableListOf<StopItem>()
     if (i > 0) {
@@ -109,10 +112,14 @@ fun StopsSection(
 
     // Position estimée du train, recalculée toutes les 30 secondes (sans réseau).
     var now by remember { mutableStateOf(LocalDateTime.now(Ticket.ZONE)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now(Ticket.ZONE)
-            delay(30_000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        // Seulement quand l'écran est visible ; au retour dans l'appli, la position est recalculée aussitôt.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = LocalDateTime.now(Ticket.ZONE)
+                delay(30_000)
+            }
         }
     }
     val timeline = remember(t, stops, realtime) { trainTimeline(t, stops, realtime) }
@@ -154,10 +161,10 @@ fun StopsSection(
         }
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoBox("Provenance", if (sameStation(stops.first().name, t.from)) "${stops.first().name} (origine)" else stops.first().name, Modifier.weight(1f))
+                InfoBox("Provenance", if (stops.indexOfStation(t.from) == 0) "${stops.first().name} (origine)" else stops.first().name, Modifier.weight(1f))
                 InfoBox("Destination finale", stops.last().name, Modifier.weight(1f))
             }
-            if (realtime != null) RealtimeLine(t, realtime)
+            if (realtime != null) RealtimeLine(t, realtime, stops.getOrNull(stops.indexOfStation(t.from))?.name ?: t.from)
             if (position != null && timeline != null) PositionLine(t, stops, timeline, position, now)
             Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.muted)
             Box {
@@ -223,19 +230,21 @@ private fun InfoBox(label: String, value: String, modifier: Modifier) {
 }
 
 private fun minutesAgo(at: LocalDateTime): String {
-    val m = Duration.between(at, LocalDateTime.now()).toMinutes()
+    val m = Duration.between(at, LocalDateTime.now(Ticket.ZONE)).toMinutes()
     return if (m < 1) "à l'instant" else "il y a $m min"
 }
 
 @Composable
-private fun RealtimeLine(t: Ticket, rt: RealtimeInfo) {
+private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String) {
     val c = LocalTchou.current
     val warn = c.late
-    val board = rt.updateFor(t.from)
+    // [boardName] : la gare de montée telle que la nomme la liste des arrêts (le billet l'écrit parfois autrement).
+    val board = rt.updateFor(boardName) ?: rt.updateFor(t.from)
     val delay = board?.let { u ->
         val base = u.baseDeparture ?: return@let null
         val now = u.newDeparture ?: return@let null
-        Duration.between(base, now).toMinutes().takeIf { it > 0 }
+        // Retard qui franchit minuit (23h55 → 00h10) : +15 min, et non -1425.
+        Duration.between(base, now).toMinutes().let { if (it < -720) it + 1440 else it }.takeIf { it > 0 }
     }
     val (text, bad) = when {
         rt.cancelled -> "train supprimé" to true
@@ -384,8 +393,8 @@ private fun inMinutes(from: LocalDateTime, to: LocalDateTime): String {
 @Composable
 private fun PositionLine(t: Ticket, stops: List<TrainStop>, tl: TrainTimeline, p: TrainPosition, now: LocalDateTime) {
     val c = LocalTchou.current
-    val board = stops.indexOfFirst { sameStation(it.name, t.from) }
-    val alight = stops.indexOfLast { sameStation(it.name, t.to) }
+    val board = stops.indexOfStation(t.from)
+    val alight = stops.indexOfStation(t.to, last = true)
     // Dernier arrêt déjà atteint (ou quitté) par le train.
     val reached = when (p) { is TrainPosition.AtStop -> p.index; is TrainPosition.Between -> p.from }
     val where = when (p) {
