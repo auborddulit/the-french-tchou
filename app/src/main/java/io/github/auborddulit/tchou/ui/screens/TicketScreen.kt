@@ -63,6 +63,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.LiveTrip
+import io.github.auborddulit.tchou.data.PadpermiLink
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.connectionWait
@@ -212,6 +214,7 @@ fun TicketScreen(
         }
 
         // Arrêts et temps réel : seulement si la source choisie est prête (sinon, section masquée).
+        var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
         val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
         val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
         val available = ctx.app.trains.available(settings, openData)
@@ -219,7 +222,6 @@ fun TicketScreen(
             LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
                 if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
             }
-            var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
             val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
             val lifecycle = LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, manualMode, lifecycle) {
@@ -262,6 +264,24 @@ fun TicketScreen(
             if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
             onClick = { addToCalendar(ctx, journey) }, icon = Icons.Outlined.CalendarMonth,
         )
+        // Padpermi : seulement s'il est installé, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
+        var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
+        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); now = java.time.LocalDateTime.now(Ticket.ZONE) } }
+        val homeLive by ctx.app.trains.live.collectAsStateWithLifecycle()
+        val padpermiActions = remember(journey, now, realtime, homeLive) {
+            if (!padpermiInstalled(ctx)) emptyList()
+            else PadpermiLink.actions(journey, now) { leg ->
+                val info = if (leg.id == t.id) realtime ?: ctx.app.trains.knownRealtime(leg) else ctx.app.trains.knownRealtime(leg)
+                LiveTrip.of(leg, info)
+            }
+        }
+        padpermiActions.forEach { a -> SecondaryButton(a.label, onClick = { openPadpermi(ctx, a.link) }) }
+        if (padpermiActions.isNotEmpty()) {
+            Text(
+                "Ouvre Padpermi avec la gare et l'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.",
+                fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+            )
+        }
         val hasPdf = remember(t.id, t.pdfFile) { repo.pdfFile(t) != null }
         if (hasPdf) {
             TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
@@ -357,6 +377,17 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(ctx, "Aucune appli de calendrier trouvée.", Toast.LENGTH_LONG).show()
     }
+}
+
+private fun padpermiIntent(link: String) =
+    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(PadpermiLink.PACKAGE)
+
+private fun padpermiInstalled(ctx: Context): Boolean =
+    runCatching { padpermiIntent("padpermi://itineraire").resolveActivity(ctx.packageManager) != null }.getOrDefault(false)
+
+/** Le lien ne va qu'à Padpermi ; si l'ouverture échoue, on ne fait rien. */
+private fun openPadpermi(ctx: Context, link: String) {
+    runCatching { ctx.startActivity(padpermiIntent(link)) }
 }
 
 private fun openPdf(ctx: Context, t: Ticket) {

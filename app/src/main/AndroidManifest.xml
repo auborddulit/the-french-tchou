@@ -59,6 +59,8 @@
     </application>
 
     <queries>
+        <!-- Padpermi, pour savoir s'il est installé (boutons de l'écran du billet) -->
+        <package android:name="io.github.auborddulit.padpermi" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
