@@ -189,6 +189,12 @@ class TrainService(
         return !d.isBefore(today.minusDays(1)) && !d.isAfter(today.plusDays(1)) && !t.isPast()
     }
 
+    /** Le dernier temps réel du billet déjà en mémoire, sans rien télécharger (null s'il n'y en a pas). */
+    fun knownRealtime(t: Ticket): RealtimeInfo? {
+        val date = t.localDate ?: return null
+        return realtimeCache["${settings.settings.value.source}-${t.trainNumber}-$date"]
+    }
+
     /**
      * Temps réel du train. [asked] : appui sur « Actualiser ». En actualisation automatique, gardé
      * 2 minutes en mémoire ; en manuelle, rien n'est téléchargé sans appui : le dernier temps réel

@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.auborddulit.tchou"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.8.1"
+        versionCode = 21
+        versionName = "0.9.0"
         // Sans la clé privée, l'appli est une autre appli (« ….tchou.dev ») : un APK signé avec la
         // clé de développement, que tout le monde possède, ne peut pas remplacer la vraie Tchou.
         if (privateKeystore == null) {
