@@ -10,13 +10,16 @@ import java.time.LocalTime
  * (égales aux heures du billet quand le train est à l'heure).
  */
 data class LiveTrip(
-    val cancelled: Boolean,
+    /** La mention, la même que sur l'écran du billet. */
+    val status: RealtimeStatus,
     val departure: LocalDateTime,
     val arrival: LocalDateTime,
     /** Retard en minutes, 0 si le train est à l'heure (ou en avance). */
     val delayMinutes: Long,
 ) {
-    val onTime: Boolean get() = !cancelled && delayMinutes <= 0
+    /** Train supprimé, ou qui ne s'arrête plus à la gare de montée : pas de compte à rebours. */
+    val cancelled: Boolean get() = status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted
+    val onTime: Boolean get() = status is RealtimeStatus.OnTime
 
     companion object {
         /** Heure du jour [x] placée le jour le plus proche de [planned] (gère le passage de minuit). */
@@ -29,18 +32,20 @@ data class LiveTrip(
          * Ce que dit [rt] du train du billet [t] ; null si la source n'a pas d'information
          * (ou si le billet n'a pas d'heure de départ) : la carte reste alors celle des horaires du billet.
          */
-        fun of(t: Ticket, rt: RealtimeInfo?): LiveTrip? {
+        fun of(t: Ticket, rt: RealtimeInfo?, boardName: String? = null): LiveTrip? {
             if (rt == null || !rt.known || t.depTime == null) return null
             val dep = t.departure ?: return null
             val arr = t.arrival ?: dep
-            if (rt.cancelled) return LiveTrip(true, dep, arr, 0)
+            val status = RealtimeStatus.of(rt, t.from, t.to, boardName)
+            if (status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted) return LiveTrip(status, dep, arr, 0)
+            if (status is RealtimeStatus.Unknown) return null
             // Même lecture que l'écran du billet : l'arrêt de montée, puis l'arrêt de descente.
             val depReal = rt.updateFor(t.from)?.newDeparture?.let { near(it, dep) }
             val delay = depReal?.let { Duration.between(dep, it).toMinutes() }?.coerceAtLeast(0) ?: 0
             val arrReal = rt.updateFor(t.to)?.newArrival?.let { near(it, arr) } ?: arr.plusMinutes(delay)
             val arrDelay = Duration.between(arr, arrReal).toMinutes().coerceAtLeast(0)
             return LiveTrip(
-                cancelled = false,
+                status = status,
                 departure = if (delay > 0) dep.plusMinutes(delay) else dep,
                 arrival = if (arrDelay > 0) arr.plusMinutes(arrDelay) else arr,
                 delayMinutes = maxOf(delay, arrDelay),

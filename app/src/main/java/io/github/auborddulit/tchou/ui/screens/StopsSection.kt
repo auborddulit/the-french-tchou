@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.auborddulit.tchou.data.RealtimeStatus
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TrainStop
 import io.github.auborddulit.tchou.data.indexOfStation
@@ -244,21 +245,15 @@ private fun minutesAgo(at: LocalDateTime): String {
 private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual: ManualRefresh?) {
     val c = LocalTchou.current
     val warn = c.late
-    // [boardName] : la gare de montée telle que la nomme la liste des arrêts (le billet l'écrit parfois autrement).
+    // Même lecture que la carte de l'accueil. [boardName] : la gare de montée telle que la nomme la liste des arrêts.
     val board = rt.updateFor(boardName) ?: rt.updateFor(t.from)
-    val delay = board?.let { u ->
-        val base = u.baseDeparture ?: return@let null
-        val now = u.newDeparture ?: return@let null
-        // Retard qui franchit minuit (23h55 → 00h10) : +15 min, et non -1425.
-        Duration.between(base, now).toMinutes().let { if (it < -720) it + 1440 else it }.takeIf { it > 0 }
-    }
-    val (text, bad) = when {
-        rt.cancelled -> "train supprimé" to true
-        board?.deleted == true -> "arrêt supprimé à ${t.from}" to true
-        delay != null -> "départ +$delay min (${Ticket.formatTime(board?.newDeparture)})" to true
-        rt.disrupted -> "perturbation signalée" to true
-        !rt.known -> "aucun retard signalé" to false
-        else -> "à l'heure" to false
+    val (text, bad) = when (val st = RealtimeStatus.of(rt, t.from, t.to, boardName)) {
+        RealtimeStatus.Cancelled -> "train supprimé" to true
+        RealtimeStatus.StopDeleted -> "arrêt supprimé à ${t.from}" to true
+        is RealtimeStatus.Delayed -> "départ +${st.minutes} min (${Ticket.formatTime(board?.newDeparture)})" to true
+        RealtimeStatus.Disrupted -> "perturbation signalée" to true
+        RealtimeStatus.Unknown -> "aucun retard signalé" to false
+        RealtimeStatus.OnTime -> "à l'heure" to false
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

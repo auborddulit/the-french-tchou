@@ -76,6 +76,7 @@ import androidx.compose.ui.text.withStyle
 import io.github.auborddulit.tchou.ui.theme.Outfit
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.LiveTrip
+import io.github.auborddulit.tchou.data.RealtimeStatus
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TripHighlight
 import io.github.auborddulit.tchou.data.isPast
@@ -317,14 +318,15 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
     }.joinToString(" · ")
     // L'étiquette fait partie de la carte : le lecteur d'écran la lit avec elle.
     val cancelled = live?.cancelled == true
-    val late = live != null && !live.onTime && !cancelled
+    val delayed = live?.status is RealtimeStatus.Delayed
+    val disrupted = live?.status is RealtimeStatus.Disrupted
     TCard(onClick = onClick, accentBorder = highlight != null && !cancelled, warnBorder = cancelled) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Pill(t.title, icon = Icons.Outlined.Train)
             Spacer(Modifier.weight(1f))
             if (cancelled) {
                 Text(
-                    "Supprimé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surface,
+                    if (live?.status is RealtimeStatus.StopDeleted) "Arrêt supprimé" else "Supprimé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surface,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(c.late).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (highlight != null) {
@@ -337,15 +339,18 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val depPlanned = Ticket.formatTime(t.depTime)
             val arrPlanned = Ticket.formatTime(t.arrTime)
-            val depReal = if (late && live!!.departure != t.departure) live.departure.toLocalTime() else null
-            val arrReal = if (late && live!!.arrival != t.arrival) live.arrival.toLocalTime() else null
+            val shifted = delayed || disrupted
+            val depReal = if (shifted && live!!.departure != t.departure) live.departure.toLocalTime() else null
+            val arrReal = if (shifted && live!!.arrival != t.arrival) live.arrival.toLocalTime() else null
             StopLine(
                 depPlanned, t.from.ifBlank { "Départ" }, filled = false,
                 real = depReal?.let { Ticket.formatTime(it) }, struck = cancelled,
                 note = when {
                     cancelled -> null
-                    late -> "+${live!!.delayMinutes} min" to c.late
-                    live != null -> "À l'heure" to c.accentText
+                    // « +N min » seulement quand le départ est en retard ; sinon une perturbation, jamais « À l'heure ».
+                    delayed -> "+${(live!!.status as RealtimeStatus.Delayed).minutes} min" to c.late
+                    disrupted -> "Perturbation" to c.late
+                    live != null && live.onTime -> "À l'heure" to c.accentText
                     else -> null
                 },
             )
