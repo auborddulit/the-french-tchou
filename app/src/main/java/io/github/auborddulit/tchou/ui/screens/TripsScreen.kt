@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import androidx.compose.runtime.getValue
@@ -164,25 +165,37 @@ fun TripsScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var refresh: Job? = null
             while (true) {
                 now = LocalDateTime.now(Ticket.ZONE)
                 // Le jour d'un voyage seulement ; le cache de 2 minutes est celui de l'écran du billet.
                 // En actualisation manuelle, rien n'est téléchargé : le dernier temps réel connu est relu.
-                ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, now)
+                // L'actualisation part dans sa propre coroutine : une requête lente ne retarde pas l'horloge.
+                if (refresh?.isActive != true) {
+                    val at = now
+                    refresh = launch { ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, at) }
+                }
                 delay(60_000)
             }
         }
     }
     val liveInfo by ctx.app.trains.live.collectAsStateWithLifecycle()
     val lives = remember(tickets, liveInfo) {
-        tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id])?.let { t.id to it } }.toMap()
+        tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now)?.let { t.id to it } }.toMap()
+    }
+    // Pour savoir si un train en retard est passé, on garde l'information même ancienne.
+    val lastKnown = remember(tickets, liveInfo, now) {
+        tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now, maxAge = null)?.let { t.id to it } }.toMap()
     }
     // Un train en retard reste « À venir » jusqu'à son arrivée réelle.
-    val upcoming = remember(tickets, now, lives) { tickets.filterNot { it.isPast(now, lives[it.id]) } }
-    val past = remember(tickets, now, lives) { tickets.filter { it.isPast(now, lives[it.id]) } }
+    val upcoming = remember(tickets, now, lastKnown) { tickets.filterNot { it.isPast(now, lastKnown[it.id]) } }
+    val past = remember(tickets, now, lastKnown) { tickets.filter { it.isPast(now, lastKnown[it.id]) } }
     // Plusieurs passagers sur un même train comptent pour un voyage.
     val upcomingTrains = remember(upcoming) { groupByTrain(upcoming).size }
-    val rows = remember(tickets, showPast, now, lives) { buildRows(if (showPast) past else upcoming, showPast, now, lives) }
+    val rows = remember(tickets, showPast, now, lives) {
+        // Dans « Passés », aucune mention de temps réel, sauf « Supprimé ».
+        buildRows(if (showPast) past else upcoming, showPast, now, if (showPast) lives.filterValues { it.cancelled } else lives)
+    }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
