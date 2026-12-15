@@ -26,7 +26,12 @@ import io.github.auborddulit.tchou.data.OpenDataStatus
 import io.github.auborddulit.tchou.data.DayUsage
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.data.Settings
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.auborddulit.tchou.data.Ticket
@@ -439,15 +444,19 @@ private fun RealtimeUsageCard() {
                 colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
             )
         }
-        // Saisie libre : enregistrée seulement si c'est un entier de 1 à 9999.
+        // Saisie libre : enregistrée seulement à la fin de la saisie (touche « Terminé », perte du focus,
+        // sortie de l'écran), et seulement si c'est un entier de 1 à 9999 différent du seuil enregistré.
         var text by rememberSaveable(s.alertMb) { mutableStateOf(s.alertMb.toString()) }
         val valid = Settings.parseAlertMb(text) != null
+        val latest by rememberUpdatedState(text to s.alertMb)
+        val commit = {
+            val (typed, saved) = latest
+            Settings.alertMbToSave(typed, saved)?.let { mb -> repo.update { it.copy(alertMb = mb) } }
+        }
+        DisposableEffect(Unit) { onDispose { commit() } }
         OutlinedTextField(
             value = text,
-            onValueChange = { v ->
-                text = v.filter { it.isDigit() }.take(4)
-                Settings.parseAlertMb(text)?.let { mb -> if (mb != s.alertMb) repo.update { it.copy(alertMb = mb) } }
-            },
+            onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
             label = { Text("Seuil par jour") },
             suffix = { Text("Mo") },
             singleLine = true,
@@ -456,8 +465,9 @@ private fun RealtimeUsageCard() {
             supportingText = if (s.mobileAlert && !valid) {
                 { Text("Un nombre de 1 à 9999. Le seuil enregistré reste ${s.alertMb} Mo.") }
             } else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) commit() },
             shape = RoundedCornerShape(10.dp),
             colors = tchouFieldColors(),
         )
