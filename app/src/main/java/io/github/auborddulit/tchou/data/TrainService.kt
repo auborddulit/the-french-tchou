@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -153,7 +154,7 @@ class TrainService(
 
     private fun networkMessage(e: Throwable): String = when (e) {
         is java.net.UnknownHostException -> "Pas de réseau (ou Tchou bloquée par le pare-feu)."
-        is java.net.SocketTimeoutException -> "Le serveur des horaires ne répond pas. Réessayez plus tard."
+        is java.net.SocketTimeoutException -> "Le serveur des horaires ne répond pas. Réessaie plus tard."
         else -> e.message ?: "Mise à jour impossible."
     }
 
@@ -231,23 +232,42 @@ class TrainService(
     /** Les billets dont l'accueil actualise le temps réel à [now] (voir [LiveTrip.shouldRefresh]). */
     fun homeTrains(list: List<Ticket>, now: LocalDateTime): List<Ticket> =
         settings.settings.value.source.let { src ->
-            list.filter { LiveTrip.shouldRefresh(it, now, LiveTrip.of(it, _live.value[it.id]), openData = src == DataSource.OPEN_DATA) }
+            list.filter { LiveTrip.shouldRefresh(it, now, LiveTrip.of(it, _live.value[it.id], now, maxAge = null), openData = src == DataSource.OPEN_DATA) }
         }
 
     /**
      * Accueil : actualise le temps réel des billets dont la fenêtre est ouverte à [now] (voir [LiveTrip.shouldRefresh]).
      * Aucune requête un jour sans voyage. Même cache que l'écran du billet, et même règle : en actualisation
      * manuelle, rien n'est téléchargé sans appui ([asked]). Sans réseau ni information, le dernier temps réel
-     * connu est gardé, sans message. Renvoie false si une actualisation demandée a échoué.
+     * connu est gardé, sans message (l'affichage l'ignore au-delà de [LiveTrip.MAX_AGE]). Les entrées des billets
+     * passés sont retirées, sauf un train supprimé. Renvoie false si une actualisation demandée a échoué.
      */
     suspend fun refreshHome(list: List<Ticket>, now: LocalDateTime, asked: Boolean = false): Boolean {
+        pruneLive(list, now)
         if (source() == null) return !asked
         var ok = true
         for (t in homeTrains(list, now)) {
-            val info = runCatching { realtime(t, asked) }.onFailure { ok = false }.getOrNull() ?: continue
+            val info = try {
+                realtime(t, asked)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ok = false
+                null
+            } ?: continue
             _live.update { it + (t.id to info) }
         }
         return ok
+    }
+
+    /** Retire le temps réel des billets passés (ou disparus) ; un train supprimé reste « Supprimé ». */
+    internal fun pruneLive(list: List<Ticket>, now: LocalDateTime) {
+        _live.update { m ->
+            m.filter { (id, info) ->
+                val t = list.firstOrNull { it.id == id } ?: return@filter false
+                LiveTrip.keep(t, info, now)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ gares

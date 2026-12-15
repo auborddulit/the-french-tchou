@@ -4,13 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.data.TchouLink
+import io.github.auborddulit.tchou.ui.OpenRequest
 import io.github.auborddulit.tchou.ui.TchouNav
 import io.github.auborddulit.tchou.ui.theme.TchouTheme
 
@@ -19,6 +23,9 @@ class MainActivity : ComponentActivity() {
     /** Incrémenté à chaque PDF reçu, pour que l'interface ouvre l'écran d'import. */
     private var importRequests by mutableIntStateOf(0)
 
+    /** Billet demandé par un lien `tchou://billet…` (id du billet, ou null s'il n'y en a pas) ; neuf à chaque lien. */
+    private var openRequest by mutableStateOf<OpenRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -26,7 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
             TchouTheme(settings.theme, settings.accent) {
-                TchouNav(importRequests = importRequests)
+                TchouNav(importRequests = importRequests, openRequest = openRequest)
             }
         }
     }
@@ -37,6 +44,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Lien de Padpermi : on ouvre le billet ou la liste, sans rien renvoyer à l'appli qui l'a envoyé.
+        if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == "tchou") {
+            val request = TchouLink.parse(intent.data?.toString())
+            val ticket = request?.let { TchouLink.find(it, app.tickets.tickets.value) }
+            if (request != null && ticket == null) Toast.makeText(this, "Aucun billet pour ce train", Toast.LENGTH_LONG).show()
+            openRequest = OpenRequest(ticket?.id)
+            return
+        }
         val uris: List<Uri> = when (intent?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(

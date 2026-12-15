@@ -31,8 +31,12 @@ data class LiveTrip(
         /**
          * Ce que dit [rt] du train du billet [t] ; null si la source n'a pas d'information
          * (ou si le billet n'a pas d'heure de départ) : la carte reste alors celle des horaires du billet.
+         * Une information de plus de [maxAge] à [now] est ignorée, sauf un train supprimé (`maxAge` null : jamais ignorée).
          */
-        fun of(t: Ticket, rt: RealtimeInfo?): LiveTrip? {
+        fun of(
+            t: Ticket, rt: RealtimeInfo?,
+            now: LocalDateTime = LocalDateTime.now(Ticket.ZONE), maxAge: Duration? = MAX_AGE,
+        ): LiveTrip? {
             if (rt == null || !rt.known || t.depTime == null) return null
             val dep = t.departure ?: return null
             val arr = t.arrival ?: dep
@@ -41,6 +45,7 @@ data class LiveTrip(
             val status = RealtimeStatus.of(rt, t.from, t.to, boardName)
             if (status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted) return LiveTrip(status, dep, arr, 0)
             if (status is RealtimeStatus.Unknown) return null
+            if (maxAge != null && Duration.between(rt.fetchedAt, now) > maxAge) return null
             // Même lecture que l'écran du billet : l'arrêt de montée, puis l'arrêt de descente.
             val depReal = (boardName?.let { rt.updateFor(it) } ?: rt.updateFor(t.from))?.newDeparture?.let { near(it, dep) }
             val delay = depReal?.let { Duration.between(dep, it).toMinutes() }?.coerceAtLeast(0) ?: 0
@@ -53,6 +58,15 @@ data class LiveTrip(
                 delayMinutes = maxOf(delay, arrDelay),
             )
         }
+
+        /** Faut-il garder le temps réel [rt] du billet [t] à [now] ? Non s'il est passé, sauf un train supprimé. */
+        fun keep(t: Ticket, rt: RealtimeInfo, now: LocalDateTime): Boolean {
+            val l = of(t, rt, now, maxAge = null) ?: return true
+            return l.cancelled || !t.isPast(now, l)
+        }
+
+        /** Au-delà, un temps réel n'est plus affiché (le réseau a pu tomber) : la carte revient aux horaires du billet. */
+        val MAX_AGE: Duration = Duration.ofMinutes(10)
 
         /** Heure de début de l'actualisation les jours de voyage (heure de Paris). */
         val MORNING: LocalTime = LocalTime.of(4, 0)

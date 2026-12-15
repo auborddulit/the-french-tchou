@@ -40,13 +40,23 @@ object Routes {
     val FROM_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 }
 
+/** Demande d'ouvrir un billet venue d'un lien ; chaque lien en fait une nouvelle (égalité par référence). [ticketId] null : la liste. */
+class OpenRequest(val ticketId: String?)
+
 @Composable
-fun TchouNav(importRequests: Int) {
+fun TchouNav(importRequests: Int, openRequest: OpenRequest? = null) {
     val nav = rememberNavController()
 
     LaunchedEffect(importRequests) {
         if (importRequests > 0 && nav.currentDestination?.route != Routes.IMPORT) {
             nav.navigate(Routes.IMPORT) { launchSingleTop = true }
+        }
+    }
+
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) {
+            nav.popBackStack(Routes.TRIPS, inclusive = false)
+            if (openRequest.ticketId != null) nav.navigate(Routes.ticket(openRequest.ticketId))
         }
     }
 
