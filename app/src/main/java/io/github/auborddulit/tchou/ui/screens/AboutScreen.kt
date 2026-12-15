@@ -90,7 +90,8 @@ fun AboutScreen(onBack: () -> Unit) {
             Paragraph(
                 "L'appli ne se connecte à Internet que pour les horaires : elle télécharge les horaires publics de la SNCF, " +
                     "ou, si tu as saisi une clé, interroge l'API SNCF avec le numéro et la date de tes trains et les gares consultées. " +
-                    "Le jour d'un voyage, l'écran d'accueil actualise aussi le retard de ce train (au plus toutes les 2 minutes, tant qu'il est affiché) ; " +
+                    "Le jour d'un voyage, l'écran d'accueil actualise aussi le retard de ce train (au plus toutes les 2 minutes, tant qu'il est affiché) : " +
+                    "à partir de 4 h avec l'API SNCF, 1 h 30 avant le départ avec les horaires publics, dont le flux ne contient un train qu'à moins d'une heure de son départ ; " +
                     "les autres jours, il ne télécharge rien.",
             )
             Paragraph(

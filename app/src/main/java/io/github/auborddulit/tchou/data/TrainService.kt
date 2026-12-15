@@ -231,7 +231,9 @@ class TrainService(
 
     /** Les billets dont l'accueil actualise le temps réel à [now] (voir [LiveTrip.shouldRefresh]). */
     fun homeTrains(list: List<Ticket>, now: LocalDateTime): List<Ticket> =
-        list.filter { LiveTrip.shouldRefresh(it, now, LiveTrip.of(it, _live.value[it.id], now, maxAge = null)) }
+        settings.settings.value.source.let { src ->
+            list.filter { LiveTrip.shouldRefresh(it, now, LiveTrip.of(it, _live.value[it.id], now, maxAge = null), openData = src == DataSource.OPEN_DATA) }
+        }
 
     /**
      * Accueil : actualise le temps réel des billets dont la fenêtre est ouverte à [now] (voir [LiveTrip.shouldRefresh]).
