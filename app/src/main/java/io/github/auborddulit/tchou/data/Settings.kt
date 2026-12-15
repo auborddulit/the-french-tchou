@@ -60,6 +60,9 @@ data class Settings(
 
         /** Seuil saisi dans les réglages : un entier de 1 à 9999, sinon null (rien n'est enregistré). */
         fun parseAlertMb(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in ALERT_MB_RANGE }
+
+        /** Seuil à enregistrer à la fin de la saisie : null si la saisie est invalide ou égale au seuil [saved]. */
+        fun alertMbToSave(text: String, saved: Int): Int? = parseAlertMb(text)?.takeIf { it != saved }
     }
 }
 

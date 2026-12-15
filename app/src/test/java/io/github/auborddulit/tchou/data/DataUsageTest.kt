@@ -78,6 +78,14 @@ class DataUsageTest {
         assertEquals(50, Settings().alertMb)
     }
 
+    @Test fun seuilEnregistreSeulementSiValideEtChange() {
+        assertEquals(80, Settings.alertMbToSave("80", saved = 50))
+        assertNull(Settings.alertMbToSave("50", saved = 50))
+        assertNull(Settings.alertMbToSave("", saved = 50))
+        assertNull(Settings.alertMbToSave("0", saved = 50))
+        assertNull(Settings.alertMbToSave("10000", saved = 50))
+    }
+
     @Test fun manuelSansAppuiHorsLigne() {
         val manual = Settings(realtimeMode = RealtimeMode.MANUAL)
         assertEquals(RtFetch.OFFLINE, manual.realtimeFetch(asked = false))
