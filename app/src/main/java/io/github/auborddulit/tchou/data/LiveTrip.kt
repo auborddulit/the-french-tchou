@@ -32,15 +32,17 @@ data class LiveTrip(
          * Ce que dit [rt] du train du billet [t] ; null si la source n'a pas d'information
          * (ou si le billet n'a pas d'heure de départ) : la carte reste alors celle des horaires du billet.
          */
-        fun of(t: Ticket, rt: RealtimeInfo?, boardName: String? = null): LiveTrip? {
+        fun of(t: Ticket, rt: RealtimeInfo?): LiveTrip? {
             if (rt == null || !rt.known || t.depTime == null) return null
             val dep = t.departure ?: return null
             val arr = t.arrival ?: dep
+            // Comme l'écran du billet : la gare de montée telle que la nomme la liste des arrêts, à défaut celle du billet.
+            val boardName = t.stops?.let { it.getOrNull(it.indexOfStation(t.from))?.name }
             val status = RealtimeStatus.of(rt, t.from, t.to, boardName)
             if (status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted) return LiveTrip(status, dep, arr, 0)
             if (status is RealtimeStatus.Unknown) return null
             // Même lecture que l'écran du billet : l'arrêt de montée, puis l'arrêt de descente.
-            val depReal = rt.updateFor(t.from)?.newDeparture?.let { near(it, dep) }
+            val depReal = (boardName?.let { rt.updateFor(it) } ?: rt.updateFor(t.from))?.newDeparture?.let { near(it, dep) }
             val delay = depReal?.let { Duration.between(dep, it).toMinutes() }?.coerceAtLeast(0) ?: 0
             val arrReal = rt.updateFor(t.to)?.newArrival?.let { near(it, arr) } ?: arr.plusMinutes(delay)
             val arrDelay = Duration.between(arr, arrReal).toMinutes().coerceAtLeast(0)
