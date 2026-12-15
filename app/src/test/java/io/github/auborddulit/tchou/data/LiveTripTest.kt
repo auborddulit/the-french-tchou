@@ -96,6 +96,38 @@ class LiveTripTest {
         assertTrue(window(n, "04:00"))
     }
 
+    // Open data : le flux ne contient le train qu'à moins d'1 h du départ, on commence 1 h 30 avant.
+    private fun windowOd(ticket: Ticket, s: String) = LiveTrip.shouldRefresh(ticket, at(s), null, openData = true)
+
+    @Test fun openDataLeMatinPourUnTrainDeLApresMidi() {
+        val n = t.copy(departureTime = "15:00", arrivalTime = "17:00")
+        assertFalse(windowOd(n, "04:00"))
+        assertFalse(windowOd(n, "13:29"))
+        assertTrue(windowOd(n, "13:30"))
+        assertTrue(window(n, "04:00")) // API SNCF : inchangé
+    }
+
+    @Test fun openDataTrainDuMatin() {
+        assertFalse(windowOd(t, "08:29"))
+        assertTrue(windowOd(t, "08:30"))
+        assertTrue(windowOd(t, "12:00"))
+        assertFalse(windowOd(t, "12:01"))
+    }
+
+    @Test fun openDataTrainDeNuit() {
+        val n = t.copy(departureTime = "23:30", arrivalTime = "01:45")
+        assertFalse(windowOd(n, "21:59"))
+        assertTrue(windowOd(n, "22:00"))
+        assertTrue(windowOd(n, "2026-12-09T01:00"))
+        assertFalse(windowOd(n, "2026-12-09T01:46"))
+    }
+
+    @Test fun openDataTrainDeTresTot() {
+        val n = t.copy(departureTime = "04:30", arrivalTime = "06:30")
+        assertFalse(windowOd(n, "02:59"))
+        assertTrue(windowOd(n, "03:00"))
+    }
+
     @Test fun apresLArriveePrevueMaisAvantLArriveeReelle() {
         val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
         assertTrue(window(t, "12:10", l))

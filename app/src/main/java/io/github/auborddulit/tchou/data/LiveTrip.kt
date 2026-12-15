@@ -59,14 +59,22 @@ data class LiveTrip(
         private val EARLY_TRAIN: LocalTime = LocalTime.of(5, 0)
 
         /**
-         * L'accueil doit-il actualiser le temps réel du billet [t] à [now] ?
-         * Le jour du voyage à partir de 4 h (1 h avant le départ pour un train qui part avant 5 h),
-         * jusqu'à l'arrivée réelle de [live] (à défaut, l'arrivée prévue). Jamais un autre jour.
+         * Open data : le flux public ne contient un train qu'à moins d'une heure de son départ
+         * (mesuré : 59,9 min au plus, suppressions comprises). On commence 30 minutes plus tôt, par marge.
          */
-        fun shouldRefresh(t: Ticket, now: LocalDateTime, live: LiveTrip? = null): Boolean {
+        val OPEN_DATA_LEAD: Duration = Duration.ofMinutes(90)
+
+        /**
+         * L'accueil doit-il actualiser le temps réel du billet [t] à [now] ?
+         * API SNCF : le jour du voyage à partir de 4 h (1 h avant le départ pour un train qui part avant 5 h).
+         * Open data ([openData]) : 1 h 30 avant le départ, quand le flux peut répondre.
+         * Dans les deux cas, jusqu'à l'arrivée réelle de [live] (à défaut, l'arrivée prévue). Jamais un autre jour.
+         */
+        fun shouldRefresh(t: Ticket, now: LocalDateTime, live: LiveTrip? = null, openData: Boolean = false): Boolean {
             val dep = t.departure ?: return false
             if (t.depTime == null) return false
-            val start = if (t.depTime!!.isBefore(EARLY_TRAIN)) dep.minus(TripHighlight.ADVANCE) else dep.toLocalDate().atTime(MORNING)
+            val start = if (openData) dep.minus(OPEN_DATA_LEAD)
+            else if (t.depTime!!.isBefore(EARLY_TRAIN)) dep.minus(TripHighlight.ADVANCE) else dep.toLocalDate().atTime(MORNING)
             val planned = t.arrival ?: dep
             val end = if (live != null && !live.cancelled) maxOf(live.arrival, planned) else planned
             return !now.isBefore(start) && !now.isAfter(end)
