@@ -166,4 +166,37 @@ class LiveTripTest {
         assertFalse(t.isPast(at("11:59"), l))
         assertTrue(t.isPast(at("12:01"), l))
     }
+
+    // ---------------------------------------------------------------- temps réel trop ancien
+
+    private fun ago(r: RealtimeInfo, minutes: Long) = r.copy(fetchedAt = at("10:30").minusMinutes(minutes))
+
+    @Test fun informationDeNeufMinutesAffichee() {
+        assertNotNull(LiveTrip.of(t, ago(rt(depTo = "10:05"), 9), at("10:30")))
+    }
+
+    @Test fun informationDOnzeMinutesIgnoree() {
+        assertNull(LiveTrip.of(t, ago(rt(depTo = "10:05"), 11), at("10:30")))
+        assertNull(LiveTrip.of(t, ago(rt(), 11), at("10:30")))
+    }
+
+    @Test fun informationAncienneLisibleSansLimiteDAge() {
+        assertNotNull(LiveTrip.of(t, ago(rt(depTo = "10:05"), 11), at("10:30"), maxAge = null))
+    }
+
+    @Test fun trainSupprimeConserveMemeAncien() {
+        val l = LiveTrip.of(t, ago(rt(cancelled = true), 120), at("10:30"))!!
+        assertTrue(l.cancelled)
+    }
+
+    @Test fun billetPasseSansMention() {
+        // À 12 h 30, le train de 12 h est passé : son temps réel est retiré.
+        assertFalse(LiveTrip.keep(t, rt(depTo = "10:05"), at("12:30")))
+        assertFalse(LiveTrip.keep(t, rt(), at("12:30")))
+        assertTrue(LiveTrip.keep(t, rt(), at("11:00")))
+    }
+
+    @Test fun billetPasseSupprimeResteSupprime() {
+        assertTrue(LiveTrip.keep(t, rt(cancelled = true), at("12:30")))
+    }
 }
