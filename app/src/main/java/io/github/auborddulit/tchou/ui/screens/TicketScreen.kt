@@ -337,7 +337,7 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     val total = first.departure?.let { d -> last.arrival?.let { a -> java.time.Duration.between(d, a) } }
 
     val description = buildString {
-        appendLine("Votre voyage")
+        appendLine("Ton voyage")
         appendLine("${first.from} → ${last.to}")
         first.departure?.let { appendLine("Départ le ${it.format(CAL_DAY)}, ${Ticket.formatTime(first.depTime)}") }
         appendLine("Arrivée à ${Ticket.formatTime(last.arrTime)}")

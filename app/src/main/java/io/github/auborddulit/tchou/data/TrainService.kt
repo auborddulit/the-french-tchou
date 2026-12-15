@@ -153,7 +153,7 @@ class TrainService(
 
     private fun networkMessage(e: Throwable): String = when (e) {
         is java.net.UnknownHostException -> "Pas de réseau (ou Tchou bloquée par le pare-feu)."
-        is java.net.SocketTimeoutException -> "Le serveur des horaires ne répond pas. Réessayez plus tard."
+        is java.net.SocketTimeoutException -> "Le serveur des horaires ne répond pas. Réessaie plus tard."
         else -> e.message ?: "Mise à jour impossible."
     }
 

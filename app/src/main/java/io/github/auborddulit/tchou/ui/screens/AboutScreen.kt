@@ -61,7 +61,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 fontSize = 14.sp, color = c.muted,
             )
-            Paragraph("Vos billets de train SNCF dans votre poche : le code à présenter au contrôle, les arrêts et le temps réel.")
+            Paragraph("Tes billets de train SNCF dans ta poche : le code à présenter au contrôle, les arrêts et le temps réel.")
         }
 
         SectionLabel("Logiciel libre")
@@ -69,7 +69,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Paragraph(
                     "The French Tchou est un logiciel libre, distribué sous la licence GNU GPL version 3 : " +
-                        "vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer. Il est fourni sans aucune garantie.",
+                        "tu peux l'utiliser, l'étudier, le modifier et le redistribuer. Il est fourni sans aucune garantie.",
                 )
             }
             Divider()
@@ -84,12 +84,12 @@ fun AboutScreen(onBack: () -> Unit) {
         TCard {
             Paragraph("Pas de compte, pas de publicité, pas de mesure d'audience, aucun service Google.")
             Paragraph(
-                "Vos billets restent sur ce téléphone : ils ne sont envoyés nulle part, et ils sont exclus des sauvegardes " +
-                    "dans le nuage d'Android. Seule la sauvegarde que vous exportez vous-même depuis les réglages les contient.",
+                "Tes billets restent sur ce téléphone : ils ne sont envoyés nulle part, et ils sont exclus des sauvegardes " +
+                    "dans le nuage d'Android. Seule la sauvegarde que tu exportes toi-même depuis les réglages les contient.",
             )
             Paragraph(
                 "L'appli ne se connecte à Internet que pour les horaires : elle télécharge les horaires publics de la SNCF, " +
-                    "ou, si vous avez saisi une clé, interroge l'API SNCF avec le numéro et la date de vos trains et les gares consultées. " +
+                    "ou, si tu as saisi une clé, interroge l'API SNCF avec le numéro et la date de tes trains et les gares consultées. " +
                     "Le jour d'un voyage, l'écran d'accueil actualise aussi le retard de ce train (au plus toutes les 2 minutes, tant qu'il est affiché) ; " +
                     "les autres jours, il ne télécharge rien.",
             )
@@ -105,7 +105,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Paragraph(
                     "Les horaires et le temps réel viennent des données ouvertes de la SNCF, publiées sous licence ODbL " +
-                        "et diffusées par transport.data.gouv.fr, ou de l'API SNCF si vous l'avez choisie.",
+                        "et diffusées par transport.data.gouv.fr, ou de l'API SNCF si tu l'as choisie.",
                 )
                 Paragraph("Ces informations sont données à titre indicatif : en gare, l'affichage de la SNCF fait foi.")
             }

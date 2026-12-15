@@ -203,7 +203,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 }
                 item {
                     Text(
-                        if (openData) "Les voies ne sont pas publiées en open data : regardez les écrans en gare."
+                        if (openData) "Les voies ne sont pas publiées en open data : regarde les écrans en gare."
                         else "La voie s'affiche quand la SNCF la publie.",
                         fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
