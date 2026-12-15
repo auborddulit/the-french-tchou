@@ -41,6 +41,7 @@ Les billets restent dans le stockage privé de l'appli, sur le téléphone.
 - En open data, Tchou télécharge des fichiers publics, les mêmes pour tout le monde : rien sur tes trains ni sur toi n'est envoyé.
 - Avec l'API SNCF, Tchou envoie le numéro et la date du train, ou l'identifiant d'une gare, jamais le billet ni ton nom.
 - Les boutons « Rejoindre la gare de départ » et « Continuer après l'arrivée » n'apparaissent que si Padpermi est installé. Un appui lui envoie, sur le téléphone, la gare et l'heure seulement (jamais ton nom, ta référence, ta voiture, ta place ni ton code) ; Tchou n'ajoute aucune connexion réseau.
+- Padpermi peut aussi ouvrir un de tes billets dans Tchou (lien `tchou://billet?date=…&de=…&a=…&heure=…`). Tchou cherche le billet sur ton téléphone et ne répond rien à Padpermi, pas même « trouvé » ou « pas trouvé » ; aucune connexion réseau.
 - Le compteur du volume téléchargé pour le temps réel (données mobiles et Wi-Fi, journée en cours seulement) reste sur le téléphone : il n'est envoyé nulle part, et le réglage d'actualisation n'ajoute aucune connexion.
 
 ## Signature
