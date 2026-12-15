@@ -92,4 +92,31 @@ class RealtimeStatusTest {
         listOf(RealtimeStatus.Cancelled, RealtimeStatus.StopDeleted, RealtimeStatus.Delayed(3), RealtimeStatus.Disrupted)
             .forEach { assertTrue(it.problem) }
     }
+
+    // Le billet écrit « Gare A », la liste des arrêts et le temps réel disent « Gare A Centre » (données fictives).
+    private val ecrit = t.copy(stops = listOf(TrainStop("Gare A Centre", "x", "", "10:00"), TrainStop("Gare B", "y", "12:00", "")))
+    private fun depCentre(newDep: String?, deleted: Boolean = false) =
+        StopUpdate("Gare A Centre", "x", null, time("10:00"), null, newDep?.let(::time), deleted)
+
+    @Test fun retardAvecNomDeLaListeDesArrets() {
+        val r = rt(depCentre("10:10"), arr("12:10"), disrupted = true)
+        assertEquals(RealtimeStatus.Disrupted, RealtimeStatus.of(r, ecrit.from, ecrit.to))
+        val live = LiveTrip.of(ecrit, r)!!
+        assertEquals(RealtimeStatus.Delayed(10), live.status)
+        assertEquals(10, live.delayMinutes)
+        assertEquals(RealtimeStatus.Delayed(10), RealtimeStatus.of(r, ecrit.from, ecrit.to, "Gare A Centre"))
+    }
+
+    @Test fun arretSupprimeAvecNomDeLaListeDesArrets() {
+        val r = rt(depCentre(null, deleted = true), disrupted = true)
+        val live = LiveTrip.of(ecrit, r)!!
+        assertEquals(RealtimeStatus.StopDeleted, live.status)
+        assertTrue(live.cancelled)
+    }
+
+    @Test fun sansListeDesArretsCommeAvant() {
+        val r = rt(dep("10:05"), arr("12:07"), disrupted = true)
+        assertEquals(RealtimeStatus.Delayed(5), LiveTrip.of(t, r)!!.status)
+        assertEquals(RealtimeStatus.Delayed(5), LiveTrip.of(t.copy(stops = emptyList()), r)!!.status)
+    }
 }
