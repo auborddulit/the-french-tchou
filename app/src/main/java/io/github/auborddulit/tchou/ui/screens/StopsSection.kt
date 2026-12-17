@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,8 +67,8 @@ import io.github.auborddulit.tchou.data.TrainStop
 import io.github.auborddulit.tchou.data.indexOfStation
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
-import io.github.auborddulit.tchou.ui.TCard
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.kit.Carte
+import io.github.auborddulit.kit.Kit
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -112,7 +113,7 @@ fun StopsSection(
     manual: ManualRefresh? = null,
     onStation: (id: String, name: String) -> Unit,
 ) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     var open by rememberSaveable(t.id) { mutableStateOf(true) }
     val items = buildItems(t, stops)
 
@@ -145,7 +146,7 @@ fun StopsSection(
 
     val rideCount = items.count { it is StopItem.Stop && it.kind in setOf(Kind.BOARD, Kind.RIDE, Kind.ALIGHT) }
 
-    TCard(padding = 0.dp, radius = 20.dp) {
+    Carte(interieur = PaddingValues(0.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button) { open = !open }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -154,15 +155,15 @@ fun StopsSection(
         ) {
             Icon(Icons.Outlined.Timeline, null, tint = c.accent)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Arrêts du train", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Text("Arrêts du train", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
                 Text(
                     "${stops.first().name} → ${stops.last().name} · $rideCount arrêts sur ton trajet",
-                    fontSize = 13.sp, color = c.muted,
+                    fontSize = 13.sp, color = c.texteSecondaire,
                 )
             }
             Icon(
                 if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (open) "Replier" else "Déplier", tint = c.muted,
+                contentDescription = if (open) "Replier" else "Déplier", tint = c.texteSecondaire,
             )
         }
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -173,7 +174,7 @@ fun StopsSection(
             if (realtime != null) RealtimeLine(t, realtime, stops.getOrNull(stops.indexOfStation(t.from))?.name ?: t.from, manual)
             else if (manual != null) ManualRefreshRow(null, manual.refreshing, manual.onRefresh)
             if (position != null && timeline != null) PositionLine(t, stops, timeline, position, now)
-            Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.muted)
+            Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.texteSecondaire)
             Box {
                 Column {
                     items.forEachIndexed { index, item ->
@@ -229,10 +230,10 @@ fun StopsSection(
 
 @Composable
 private fun InfoBox(label: String, value: String, modifier: Modifier) {
-    val c = LocalTchou.current
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, fontSize = 12.sp, color = c.muted)
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+    val c = Kit.couleurs
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.fond).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 12.sp, color = c.texteSecondaire)
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
     }
 }
 
@@ -243,8 +244,8 @@ private fun minutesAgo(at: LocalDateTime): String {
 
 @Composable
 private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual: ManualRefresh?) {
-    val c = LocalTchou.current
-    val warn = c.late
+    val c = Kit.couleurs
+    val warn = c.erreur
     // Même lecture que la carte de l'accueil. [boardName] : la gare de montée telle que la nomme la liste des arrêts.
     val board = rt.updateFor(boardName) ?: rt.updateFor(t.from)
     val (text, bad) = when (val st = RealtimeStatus.of(rt, t.from, t.to, boardName)) {
@@ -258,24 +259,24 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual:
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (bad) warn else c.accent))
-            Text("Temps réel : ", fontSize = 13.sp, color = c.muted)
-            Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (bad) warn else c.text, modifier = Modifier.weight(1f, fill = false))
+            Text("Temps réel : ", fontSize = 13.sp, color = c.texteSecondaire)
+            Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (bad) warn else c.texte, modifier = Modifier.weight(1f, fill = false))
         }
         if (manual != null) ManualRefreshRow(rt.fetchedAt, manual.refreshing, manual.onRefresh)
-        else Text("Mis à jour ${minutesAgo(rt.fetchedAt)}", fontSize = 12.sp, color = c.muted)
+        else Text("Mis à jour ${minutesAgo(rt.fetchedAt)}", fontSize = 12.sp, color = c.texteSecondaire)
         val why = listOfNotNull(rt.cause, rt.message).distinct().joinToString(" · ")
-        if (bad && why.isNotBlank()) Text(why, fontSize = 13.sp, color = c.text)
+        if (bad && why.isNotBlank()) Text(why, fontSize = 13.sp, color = c.texte)
     }
 }
 
 @Composable
 private fun GapRow(count: Int, trainLabel: String? = null, modifier: Modifier = Modifier) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     Row(modifier.fillMaxWidth().height(30.dp)) {
         Spacer(Modifier.width(52.dp + 10.dp))
         Canvas(Modifier.width(18.dp).fillMaxHeight()) {
             drawLine(
-                c.border, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height),
+                c.separateur, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height),
                 strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
             )
         }
@@ -285,7 +286,7 @@ private fun GapRow(count: Int, trainLabel: String? = null, modifier: Modifier = 
                 ?: if (count > 1) "$count autres arrêts" else "1 autre arrêt",
             fontSize = 13.sp,
             fontWeight = if (trainLabel != null) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (trainLabel != null) c.text else c.muted,
+            color = if (trainLabel != null) c.texte else c.texteSecondaire,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
     }
@@ -300,8 +301,8 @@ private fun StopRow(
     onStation: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = LocalTchou.current
-    val warn = c.late
+    val c = Kit.couleurs
+    val warn = c.erreur
     val s = item.stop
     val mine = item.kind == Kind.BOARD || item.kind == Kind.ALIGHT
     val outside = item.kind == Kind.ORIGIN || item.kind == Kind.TERMINUS
@@ -311,21 +312,21 @@ private fun StopRow(
         ?.takeIf { it != planned }
     val deleted = upd?.deleted == true
 
-    fun lineColor(onRide: Boolean) = if (onRide) c.accent else c.border
+    fun lineColor(onRide: Boolean) = if (onRide) c.accent else c.separateur
     val topOnRide = item.kind == Kind.RIDE || item.kind == Kind.ALIGHT
     val bottomOnRide = item.kind == Kind.BOARD || item.kind == Kind.RIDE
     val topColor = when {
         prev == null -> Color.Transparent
-        prev is StopItem.Gap -> c.border
+        prev is StopItem.Gap -> c.separateur
         else -> lineColor(topOnRide)
     }
     val bottomColor = when {
         next == null -> Color.Transparent
-        next is StopItem.Gap -> c.border
+        next is StopItem.Gap -> c.separateur
         else -> lineColor(bottomOnRide)
     }
     val dot: Dp = if (mine) 14.dp else 10.dp
-    val textColor = if (outside) c.faded else c.text
+    val textColor = if (outside) c.texteAttenue else c.texte
 
     Row(
         modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp)
@@ -335,7 +336,7 @@ private fun StopRow(
             Text(
                 Ticket.formatTime(planned), fontSize = 14.sp,
                 fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium,
-                color = if (outside) c.faded else if (mine) c.text else c.muted,
+                color = if (outside) c.texteAttenue else if (mine) c.texte else c.texteSecondaire,
                 textDecoration = if (amended != null || deleted) TextDecoration.LineThrough else null,
             )
             if (amended != null && !deleted) Text(Ticket.formatTime(amended), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = warn)
@@ -345,8 +346,8 @@ private fun StopRow(
             Box(Modifier.width(2.dp).height(16.dp).background(topColor))
             Box(
                 Modifier.size(dot).clip(CircleShape)
-                    .background(if (mine) c.accent else c.surface)
-                    .border(2.dp, if (outside) c.border else c.accent, CircleShape)
+                    .background(if (mine) c.accent else c.carte)
+                    .border(2.dp, if (outside) c.separateur else c.accent, CircleShape)
             )
             Box(Modifier.width(2.dp).weight(1f).background(bottomColor))
         }
@@ -367,11 +368,11 @@ private fun StopRow(
             }
             if (badge != null) Text(
                 badge, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                color = if (mine) c.accentText else c.muted,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (mine) c.accentSoft else c.bg)
+                color = if (mine) c.texteAccentDoux else c.texteSecondaire,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (mine) c.accentDoux else c.fond)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
-            if (s.stationId.isNotBlank()) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = c.muted)
+            if (s.stationId.isNotBlank()) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = c.texteSecondaire)
         }
     }
 }
@@ -394,7 +395,7 @@ private fun inMinutes(from: LocalDateTime, to: LocalDateTime): String {
 /** Ligne de résumé : où est le train, et quand il arrive à ma gare. */
 @Composable
 private fun PositionLine(t: Ticket, stops: List<TrainStop>, tl: TrainTimeline, p: TrainPosition, now: LocalDateTime) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val board = stops.indexOfStation(t.from)
     val alight = stops.indexOfStation(t.to, last = true)
     // Dernier arrêt déjà atteint (ou quitté) par le train.
@@ -410,26 +411,26 @@ private fun PositionLine(t: Ticket, stops: List<TrainStop>, tl: TrainTimeline, p
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(16.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Train, null, Modifier.size(11.dp), tint = c.onAccent)
+            Icon(Icons.Filled.Train, null, Modifier.size(11.dp), tint = c.surAccent)
         }
-        Text(where + next, fontSize = 13.sp, color = c.text, lineHeight = 18.sp)
+        Text(where + next, fontSize = 13.sp, color = c.texte, lineHeight = 18.sp)
     }
     Text(
         "Position estimée d'après les horaires et les retards annoncés.",
-        fontSize = 12.sp, color = c.muted,
+        fontSize = 12.sp, color = c.texteSecondaire,
     )
 }
 
 /** Petite icône de train posée sur la ligne, avec un halo clair qui laisse voir la ligne dessous. */
 @Composable
 private fun TrainMarker(modifier: Modifier) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     Box(
         modifier.size(16.dp)
             .drawBehind { drawCircle(c.accent.copy(alpha = 0.22f), radius = size.minDimension / 2 + 4.dp.toPx()) }
             .clip(CircleShape).background(c.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.Train, contentDescription = null, modifier = Modifier.size(11.dp), tint = c.onAccent)
+        Icon(Icons.Filled.Train, contentDescription = null, modifier = Modifier.size(11.dp), tint = c.surAccent)
     }
 }

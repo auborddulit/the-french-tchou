@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,17 +25,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Train
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,7 +41,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +49,6 @@ import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,12 +64,6 @@ import io.github.auborddulit.tchou.data.groupByTrain
 import io.github.auborddulit.tchou.data.travellerLabel
 import io.github.auborddulit.tchou.app
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import io.github.auborddulit.tchou.ui.theme.Outfit
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.LiveTrip
 import io.github.auborddulit.tchou.data.RealtimeStatus
@@ -84,11 +73,13 @@ import io.github.auborddulit.tchou.data.isPast
 import androidx.compose.ui.text.style.TextDecoration
 import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.pretty
-import io.github.auborddulit.tchou.ui.Pill
-import io.github.auborddulit.tchou.ui.PrimaryButton
-import io.github.auborddulit.tchou.ui.Segmented
-import io.github.auborddulit.tchou.ui.TCard
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.kit.BoutonPrincipal
+import io.github.auborddulit.kit.EnTeteAccueil
+import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.kit.Selecteur
+import io.github.auborddulit.tchou.ui.CarteTouchable
+import io.github.auborddulit.tchou.ui.Contour
+import io.github.auborddulit.tchou.ui.PastilleIcone
 import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -148,7 +139,7 @@ fun TripsScreen(
     onStation: (id: String, name: String) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val tickets by ctx.app.tickets.tickets.collectAsStateWithLifecycle()
     var showPast by rememberSaveable { mutableStateOf(false) }
 
@@ -197,132 +188,114 @@ fun TripsScreen(
         buildRows(if (showPast) past else upcoming, showPast, now, if (showPast) lives.filterValues { it.cancelled } else lives)
     }
 
-    Column(
-        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                // Noir sur fond clair, blanc sur fond sombre : l'icône prend la couleur du texte.
-                Icon(painterResource(R.drawable.ic_tchou_trait), contentDescription = null, tint = c.text, modifier = Modifier.size(40.dp))
-                Spacer(Modifier.width(10.dp))
-                // « The French » fin et discret, « Tchou » gras en couleur d'accent (police Outfit, OFL).
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = FontWeight.Light, color = c.muted)) { append("The French ") }
-                        withStyle(SpanStyle(fontFamily = Outfit, fontWeight = FontWeight.Bold, color = c.accent)) { append("Tchou") }
-                    },
-                    fontSize = 25.sp, letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = "The French Tchou" },
-                )
-            }
-            IconButton(
-                onClick = onSettings,
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape),
-            ) { Icon(Icons.Outlined.Settings, contentDescription = "Réglages", tint = c.text) }
-        }
-
-        // Gares favorites (seulement si une source d'horaires est prête).
-        val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-        val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
-        if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                settings.favorites.forEach { f ->
-                    Row(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
-                            .border(1.dp, c.border, RoundedCornerShape(20.dp))
-                            .clickable(role = Role.Button) { onStation(f.id, f.name) }
-                            .padding(start = 10.dp, end = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Filled.Star, null, Modifier.size(16.dp), tint = c.accent)
-                        Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.text, maxLines = 1)
+    Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()) {
+        // En-tête du kit : l'icône au trait, « The French » fin et gris, « Tchou » gras en couleur d'accent (Outfit), la ⚙.
+        EnTeteAccueil(
+            icone = painterResource(R.drawable.ic_tchou_trait), debutNom = "The French ", finNom = "Tchou",
+            onReglages = onSettings,
+        )
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
+            // Gares favorites (seulement si une source d'horaires est prête).
+            val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+            val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+            if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    settings.favorites.forEach { f ->
+                        Row(
+                            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.carte)
+                                .clickable(role = Role.Button) { onStation(f.id, f.name) }
+                                .padding(start = 10.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Filled.Star, null, Modifier.size(16.dp), tint = c.accent)
+                            Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texte, maxLines = 1)
+                        }
                     }
                 }
             }
-        }
 
-        Segmented(
-            options = listOf(false to "À venir · ${upcomingTrains}", true to "Passés"),
-            selected = showPast, onSelect = { showPast = it },
-        )
+            Selecteur(
+                options = listOf(false to "À venir · ${upcomingTrains}", true to "Passés"),
+                choisi = showPast, onChoix = { showPast = it },
+            )
 
-        // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
-        // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
-        val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
-        if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
-            val scope = rememberCoroutineScope()
-            var refreshing by remember { mutableStateOf(false) }
-            // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
-            val at = homeTrains.mapNotNull { liveInfo[it.id]?.fetchedAt }.minOrNull()
-            ManualRefreshRow(
-                at = at, refreshing = refreshing,
-                onRefresh = {
-                    refreshing = true
-                    scope.launch {
-                        val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
-                        if (!ok) Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
-                        refreshing = false
+            // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
+            // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
+            val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
+            if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
+                val scope = rememberCoroutineScope()
+                var refreshing by remember { mutableStateOf(false) }
+                // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
+                val at = homeTrains.mapNotNull { liveInfo[it.id]?.fetchedAt }.minOrNull()
+                ManualRefreshRow(
+                    at = at, refreshing = refreshing,
+                    onRefresh = {
+                        refreshing = true
+                        scope.launch {
+                            val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
+                            if (!ok) Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                            refreshing = false
+                        }
+                    },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(top = 18.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                if (rows.isEmpty()) item {
+                    Text(
+                        if (showPast) "Aucun voyage passé." else "Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton ci-dessous ou en le partageant vers Tchou.",
+                        color = c.texteSecondaire, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
+                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
+                    )
+                }
+                items(rows) { row ->
+                    when (row) {
+                        is TripRow.Day -> Row(
+                            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(row.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.texte, modifier = Modifier.weight(1f))
+                            if (row.subtitle.isNotEmpty()) Text(row.subtitle, fontSize = 14.sp, color = c.texteSecondaire)
+                        }
+                        is TripRow.Connection -> Row(
+                            Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.texteSecondaire)
+                            Text(
+                                "Correspondance à ${row.station} · ${row.wait.pretty()}",
+                                fontSize = 13.sp, color = c.texteSecondaire,
+                            )
+                        }
+                        is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets, row.highlight, row.live) { onOpen(row.tickets[0].id) } }
                     }
-                },
-                modifier = Modifier.padding(top = 6.dp),
+                }
+            }
+
+            BoutonPrincipal("Importer des billets PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icone = Icons.Filled.Add)
+            Text(
+                "Un ou plusieurs PDF à la fois. Tu peux aussi les partager depuis ton appli mail vers Tchou.",
+                fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
             )
         }
-
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            if (rows.isEmpty()) item {
-                Text(
-                    if (showPast) "Aucun voyage passé." else "Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton ci-dessous ou en le partageant vers Tchou.",
-                    color = c.muted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
-                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
-                )
-            }
-            items(rows) { row ->
-                when (row) {
-                    is TripRow.Day -> Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Text(row.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.text, modifier = Modifier.weight(1f))
-                        if (row.subtitle.isNotEmpty()) Text(row.subtitle, fontSize = 14.sp, color = c.muted)
-                    }
-                    is TripRow.Connection -> Row(
-                        Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.muted)
-                        Text(
-                            "Correspondance à ${row.station} · ${row.wait.pretty()}",
-                            fontSize = 13.sp, color = c.muted,
-                        )
-                    }
-                    is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets, row.highlight, row.live) { onOpen(row.tickets[0].id) } }
-                }
-            }
-        }
-
-        PrimaryButton("Importer des billets PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icon = Icons.Filled.Add)
-        Text(
-            "Un ou plusieurs PDF à la fois. Tu peux aussi les partager depuis ton appli mail vers Tchou.",
-            fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
-        )
     }
 }
 
 /** Carte d'un train. [travellers] : le billet, ou ceux des passagers qui voyagent ensemble. */
 @Composable
 fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: LiveTrip? = null, onClick: () -> Unit) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val t = travellers[0]
     fun details(x: Ticket) = buildList {
         if (x.coach.isNotBlank()) add("Voiture ${x.coach}")
@@ -333,21 +306,27 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
     val cancelled = live?.cancelled == true
     val delayed = live?.status is RealtimeStatus.Delayed
     val disrupted = live?.status is RealtimeStatus.Disrupted
-    TCard(onClick = onClick, accentBorder = highlight != null && !cancelled, warnBorder = cancelled) {
+    // Contour seulement pour le train supprimé (erreur) et le trajet mis en avant (accent).
+    val contour = when {
+        cancelled -> Contour.ERREUR
+        highlight != null -> Contour.ACCENT
+        else -> Contour.AUCUN
+    }
+    CarteTouchable(onClick = onClick, contour = contour) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Pill(t.title, icon = Icons.Outlined.Train)
+            PastilleIcone(t.title, Icons.Outlined.Train)
             Spacer(Modifier.weight(1f))
             if (cancelled) {
                 Text(
-                    if (live?.status is RealtimeStatus.StopDeleted) "Arrêt supprimé" else "Supprimé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surface,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.late).padding(horizontal = 10.dp, vertical = 4.dp),
+                    if (live?.status is RealtimeStatus.StopDeleted) "Arrêt supprimé" else "Supprimé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.fond,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.erreur).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (highlight != null) {
                 Text(
-                    highlight.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onAccent,
+                    highlight.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surAccent,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
-            } else t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.muted) }
+            } else t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.texteSecondaire) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val depPlanned = Ticket.formatTime(t.depTime)
@@ -361,9 +340,9 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
                 note = when {
                     cancelled -> null
                     // « +N min » seulement quand le départ est en retard ; sinon une perturbation, jamais « À l'heure ».
-                    delayed -> "+${(live!!.status as RealtimeStatus.Delayed).minutes} min" to c.late
-                    disrupted -> "Perturbation" to c.late
-                    live != null && live.onTime -> "À l'heure" to c.accentText
+                    delayed -> "+${(live!!.status as RealtimeStatus.Delayed).minutes} min" to c.erreur
+                    disrupted -> "Perturbation" to c.erreur
+                    live != null && live.onTime -> "À l'heure" to c.texteAccentDoux
                     else -> null
                 },
             )
@@ -374,27 +353,27 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
         }
         if (travellers.size > 1) {
             // Une ligne par passager : nom, voiture et place.
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 travellers.forEachIndexed { i, x ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            travellerLabel(x, i), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.text,
+                            travellerLabel(x, i), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
-                        Text(details(x), fontSize = 13.sp, color = c.muted, maxLines = 1)
+                        Text(details(x), fontSize = 13.sp, color = c.texteSecondaire, maxLines = 1)
                     }
                 }
             }
         } else {
             val line = details(t)
             if (line.isNotEmpty() || t.reference.isNotBlank()) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (line.isNotEmpty()) Text(line, fontSize = 13.sp, color = c.muted)
+                    if (line.isNotEmpty()) Text(line, fontSize = 13.sp, color = c.texteSecondaire)
                     if (t.reference.isNotBlank()) Row {
-                        Text("Réf. ", fontSize = 13.sp, color = c.muted)
-                        Text(t.reference, fontSize = 13.sp, color = c.text, fontWeight = FontWeight.SemiBold)
+                        Text("Réf. ", fontSize = 13.sp, color = c.texteSecondaire)
+                        Text(t.reference, fontSize = 13.sp, color = c.texte, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -412,21 +391,21 @@ private fun StopLine(
     /** Mention à droite de la gare : « À l'heure » ou « +5 min », avec sa couleur. */
     note: Pair<String, Color>? = null,
 ) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val strike = if (struck) TextDecoration.LineThrough else null
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(62.dp)) {
             if (real != null) {
-                Text(time, fontSize = 12.sp, color = c.muted, textDecoration = TextDecoration.LineThrough, lineHeight = 14.sp)
-                Text(real, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.late, lineHeight = 20.sp)
+                Text(time, fontSize = 12.sp, color = c.texteSecondaire, textDecoration = TextDecoration.LineThrough, lineHeight = 14.sp)
+                Text(real, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.erreur, lineHeight = 20.sp)
             } else {
-                Text(time, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.text, textDecoration = strike)
+                Text(time, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.texte, textDecoration = strike)
             }
         }
         io.github.auborddulit.tchou.ui.Dot(10.dp, filled)
         Spacer(Modifier.width(12.dp))
         Text(
-            station, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.text, lineHeight = 20.sp,
+            station, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.texte, lineHeight = 20.sp,
             textDecoration = strike, modifier = Modifier.weight(1f, fill = false),
         )
         if (note != null) {

@@ -13,10 +13,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.kit.KitTheme
 import io.github.auborddulit.tchou.data.TchouLink
 import io.github.auborddulit.tchou.ui.OpenRequest
 import io.github.auborddulit.tchou.ui.TchouNav
-import io.github.auborddulit.tchou.ui.theme.TchouTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
-            TchouTheme(settings.theme, settings.accent) {
+            KitTheme(mode = settings.theme, accent = settings.accent) {
                 TchouNav(importRequests = importRequests, openRequest = openRequest)
             }
         }

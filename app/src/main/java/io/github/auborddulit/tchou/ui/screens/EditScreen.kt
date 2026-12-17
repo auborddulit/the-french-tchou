@@ -25,17 +25,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.auborddulit.tchou.app
-import io.github.auborddulit.tchou.ui.PrimaryButton
-import io.github.auborddulit.tchou.ui.SecondaryButton
 import io.github.auborddulit.tchou.ui.TicketForm
-import io.github.auborddulit.tchou.ui.TopBar
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.kit.BoutonPrincipal
+import io.github.auborddulit.kit.BoutonSecondaire
+import io.github.auborddulit.kit.EnTeteSecondaire
+import io.github.auborddulit.kit.Kit
 import kotlinx.coroutines.launch
 
 @Composable
 fun EditScreen(id: String, onDone: () -> Unit) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.tickets
     val ticket = remember(id) { repo.get(id) }
     if (ticket == null) {
@@ -46,19 +46,16 @@ fun EditScreen(id: String, onDone: () -> Unit) {
     var form by rememberSaveable(id, stateSaver = TicketForm.Saver) { mutableStateOf(TicketForm.from(ticket)) }
     val scope = rememberCoroutineScope()
 
-    Column(
-        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()
-            .padding(horizontal = 20.dp),
-    ) {
-        TopBar("Modifier le billet", onBack = onDone, backLabel = "Annuler")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+    Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        EnTeteSecondaire("Modifier le billet", onRetour = onDone)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp)) {
             TicketFormFields(form) { form = it }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("Annuler", onClick = onDone, modifier = Modifier.weight(1f))
-            PrimaryButton(
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoutonSecondaire("Annuler", onClick = onDone, modifier = Modifier.weight(1f))
+            BoutonPrincipal(
                 "Enregistrer",
-                enabled = form.valid,
+                actif = form.valid,
                 onClick = {
                     val f = form
                     scope.launch {

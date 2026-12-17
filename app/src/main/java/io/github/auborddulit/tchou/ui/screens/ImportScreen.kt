@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -58,17 +57,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.ui.FormatReport
 import io.github.auborddulit.tchou.ui.ImportState
-import io.github.auborddulit.tchou.ui.PrimaryButton
-import io.github.auborddulit.tchou.ui.SecondaryButton
 import io.github.auborddulit.tchou.ui.TicketForm
-import io.github.auborddulit.tchou.ui.TopBar
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.kit.BoutonPrincipal
+import io.github.auborddulit.kit.BoutonSecondaire
+import io.github.auborddulit.kit.EnTeteSecondaire
+import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.tchou.ui.FondDuCode
 import kotlinx.coroutines.launch
 
 @Composable
 fun ImportScreen(onDone: (String?) -> Unit) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val session = ctx.app.importSession
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -76,146 +76,142 @@ fun ImportScreen(onDone: (String?) -> Unit) {
 
     BackHandler { session.cancel() }
 
-    Column(
-        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()
-            .padding(horizontal = 20.dp),
-    ) {
+    Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding().imePadding()) {
         val ready = state as? ImportState.Ready
-        TopBar(
-            "Nouveau billet",
-            onBack = { session.cancel() }, backLabel = "Annuler l'import",
-        ) {
+        EnTeteSecondaire("Nouveau billet", onRetour = { session.cancel() }) {
             if (ready != null && ready.items.size > 1) {
                 Text(
                     "${ready.index + 1} sur ${ready.items.size}",
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.muted,
-                    modifier = Modifier.padding(end = 4.dp),
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire,
+                    modifier = Modifier.padding(end = 12.dp),
                 )
             }
         }
-        if (ready != null && ready.items.size > 1) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ready.items.indices.forEach { k ->
-                    Box(
-                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
-                            .background(if (k <= ready.index) c.accent else c.border)
-                    )
-                }
-            }
-        }
-
-        when (val s = state) {
-            ImportState.Idle -> LaunchedEffect(Unit) { onDone(null) }
-
-            is ImportState.Done -> LaunchedEffect(s) {
-                session.acknowledge()
-                onDone(s.savedIds.singleOrNull())
-            }
-
-            is ImportState.Loading -> Column(
-                Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                CircularProgressIndicator(color = c.accent)
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    if (s.total > 1) "Lecture du billet ${s.current} sur ${s.total}…" else "Lecture du billet…",
-                    color = c.text, fontSize = 16.sp,
-                )
-                s.name?.let { Text(it, color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-
-            is ImportState.Failed -> Column(
-                Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            ) {
-                Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(48.dp), tint = c.muted)
-                Text(s.message, color = c.text, fontSize = 16.sp, textAlign = TextAlign.Center)
-                SecondaryButton("Retour", onClick = { session.acknowledge(); onDone(null) })
-            }
-
-            is ImportState.Ready -> {
-                val item = s.current
-                val draft = item.draft
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = false),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    if (s.failedFiles.isNotEmpty() && s.index == 0) {
-                        Text(
-                            "Illisible, ignoré : " + s.failedFiles.joinToString(", "),
-                            fontSize = 13.sp, color = c.muted,
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.accentSoft).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
+            if (ready != null && ready.items.size > 1) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ready.items.indices.forEach { k ->
                         Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(c.accent),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Filled.Check, null, tint = c.onAccent) }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (draft.parsed.departureTime.isNotEmpty()) "Billet lu automatiquement" else "Billet à compléter",
-                                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText,
-                            )
-                            Text(
-                                listOf(item.fileName, if (draft.barcodePng != null) "code trouvé" else "aucun code trouvé")
-                                    .joinToString(" · "),
-                                fontSize = 13.sp, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (draft.parsed.departureTime.isEmpty()) Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(FormatReport.ADVICE, fontSize = 13.sp, color = c.muted, lineHeight = 18.sp)
-                        TextButton(onClick = {
-                            // Pas de navigateur installé : on ne fait rien plutôt que de planter.
-                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FormatReport.URL))) }
-                        }) {
-                            Text(FormatReport.LINK_LABEL, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
-                        }
-                    }
-                    val preview = remember(draft.barcodePng) {
-                        draft.barcodePng?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
-                    }
-                    if (preview != null) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(4.dp)) {
-                            Image(preview, "Code trouvé dans le PDF", Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
-                        }
-                        Text(
-                            "Voici le code qui sera affiché au contrôle. Vérifie que c'est bien celui du billet.",
-                            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp, modifier = Modifier.weight(1f),
+                            Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
+                                .background(if (k <= ready.index) c.accent else c.separateur)
                         )
                     }
-                    Text("Vérifie les infos, tout reste modifiable.", fontSize = 13.sp, color = c.muted)
-                    TicketFormFields(s.forms[s.index]) { session.updateForm(it) }
                 }
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SecondaryButton(
-                        if (s.items.size > 1) "Passer ce billet" else "Annuler",
-                        onClick = { if (s.items.size > 1) session.skip() else session.cancel() },
-                        modifier = Modifier.weight(1f),
+            }
+
+            when (val s = state) {
+                ImportState.Idle -> LaunchedEffect(Unit) { onDone(null) }
+
+                is ImportState.Done -> LaunchedEffect(s) {
+                    session.acknowledge()
+                    onDone(s.savedIds.singleOrNull())
+                }
+
+                is ImportState.Loading -> Column(
+                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    CircularProgressIndicator(color = c.accent)
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        if (s.total > 1) "Lecture du billet ${s.current} sur ${s.total}…" else "Lecture du billet…",
+                        color = c.texte, fontSize = 16.sp,
                     )
-                    PrimaryButton(
-                        if (s.isLast) "Enregistrer" else "Enregistrer · suivant",
-                        enabled = !saving && s.forms[s.index].valid,
-                        onClick = {
-                            saving = true
-                            scope.launch {
-                                try { session.saveCurrent() } finally { saving = false }
+                    s.name?.let { Text(it, color = c.texteSecondaire, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+
+                is ImportState.Failed -> Column(
+                    Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(48.dp), tint = c.texteSecondaire)
+                    Text(s.message, color = c.texte, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    BoutonSecondaire("Retour", onClick = { session.acknowledge(); onDone(null) })
+                }
+
+                is ImportState.Ready -> {
+                    val item = s.current
+                    val draft = item.draft
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = false),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (s.failedFiles.isNotEmpty() && s.index == 0) {
+                            Text(
+                                "Illisible, ignoré : " + s.failedFiles.joinToString(", "),
+                                fontSize = 13.sp, color = c.texteSecondaire,
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.accentDoux).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(c.accent),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Check, null, tint = c.surAccent) }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (draft.parsed.departureTime.isNotEmpty()) "Billet lu automatiquement" else "Billet à compléter",
+                                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux,
+                                )
+                                Text(
+                                    listOf(item.fileName, if (draft.barcodePng != null) "code trouvé" else "aucun code trouvé")
+                                        .joinToString(" · "),
+                                    fontSize = 13.sp, color = c.texte, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
                             }
-                        },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                    )
+                        }
+                        if (draft.parsed.departureTime.isEmpty()) Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.carte).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(FormatReport.ADVICE, fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp)
+                            TextButton(onClick = {
+                                // Pas de navigateur installé : on ne fait rien plutôt que de planter.
+                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FormatReport.URL))) }
+                            }) {
+                                Text(FormatReport.LINK_LABEL, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
+                            }
+                        }
+                        val preview = remember(draft.barcodePng) {
+                            draft.barcodePng?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
+                        }
+                        if (preview != null) Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.carte).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(FondDuCode).padding(4.dp)) {
+                                Image(preview, "Code trouvé dans le PDF", Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
+                            }
+                            Text(
+                                "Voici le code qui sera affiché au contrôle. Vérifie que c'est bien celui du billet.",
+                                fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp, modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Text("Vérifie les infos, tout reste modifiable.", fontSize = 13.sp, color = c.texteSecondaire)
+                        TicketFormFields(s.forms[s.index]) { session.updateForm(it) }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BoutonSecondaire(
+                            if (s.items.size > 1) "Passer ce billet" else "Annuler",
+                            onClick = { if (s.items.size > 1) session.skip() else session.cancel() },
+                            modifier = Modifier.weight(1f),
+                        )
+                        BoutonPrincipal(
+                            if (s.isLast) "Enregistrer" else "Enregistrer · suivant",
+                            actif = !saving && s.forms[s.index].valid,
+                            onClick = {
+                                saving = true
+                                scope.launch {
+                                    try { session.saveCurrent() } finally { saving = false }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(52.dp),
+                        )
+                    }
                 }
             }
         }
@@ -251,7 +247,7 @@ fun TicketFormFields(form: TicketForm, onChange: (TicketForm) -> Unit) {
         Field("Passager", form.passenger, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(passenger = it)) }
         if (!form.valid) Text(
             "Corrige la date ou l'heure en rouge pour pouvoir enregistrer (par exemple 08/12/2026 et 14h05).",
-            fontSize = 13.sp, color = LocalTchou.current.late,
+            fontSize = 13.sp, color = Kit.couleurs.erreur,
         )
     }
 }
@@ -266,7 +262,7 @@ private fun Field(
     capitalize: Boolean = false,
     onChange: (String) -> Unit,
 ) {
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     OutlinedTextField(
         value = value, onValueChange = onChange, modifier = modifier,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -277,10 +273,10 @@ private fun Field(
             capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None,
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
-            focusedBorderColor = c.accent, unfocusedBorderColor = c.border,
-            focusedLabelColor = c.accentText, unfocusedLabelColor = c.muted,
-            cursorColor = c.accent, focusedTextColor = c.text, unfocusedTextColor = c.text,
+            focusedContainerColor = c.carte, unfocusedContainerColor = c.carte,
+            focusedBorderColor = c.accent, unfocusedBorderColor = c.separateur,
+            focusedLabelColor = c.texteAccentDoux, unfocusedLabelColor = c.texteSecondaire,
+            cursorColor = c.accent, focusedTextColor = c.texte, unfocusedTextColor = c.texte,
         ),
     )
 }
