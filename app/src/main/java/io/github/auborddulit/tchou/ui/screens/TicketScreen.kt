@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Train
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,7 +85,7 @@ import io.github.auborddulit.kit.BoutonSecondaire
 import io.github.auborddulit.kit.Carte
 import io.github.auborddulit.kit.EnTeteSecondaire
 import io.github.auborddulit.kit.Kit
-import io.github.auborddulit.kit.Pastille
+import io.github.auborddulit.tchou.ui.PastilleIcone
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
 import java.time.format.DateTimeFormatter
@@ -153,7 +154,7 @@ fun TicketScreen(
 
             Carte(interieur = PaddingValues(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pastille(t.title)
+                    PastilleIcone(t.title, Icons.Outlined.Train)
                     Spacer(Modifier.weight(1f))
                     Text(
                         t.localDate?.format(LONG_DATE)?.replaceFirstChar { it.titlecase(Locale.FRENCH) } ?: "",
