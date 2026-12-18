@@ -1,0 +1,131 @@
+resultat: success
+commit: 588b21856245a966ff309b4704eded90969c0dbf
+date: 2026-12-18T09:38:22Z
+
+DIAG fichier de cle: ouverture OK
+DIAG nom de la cle: absent du fichier, la seule cle privee du fichier est utilisee
+DIAG empreinte SHA-256 du fichier: 3e60c9ef3404
+
+== erreurs ==
+
+== fin du journal ==
+> Task :app:mergeReleaseNativeLibs
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+> Task :kit-base:prepareReleaseArtProfile
+> Task :kit-compose:prepareReleaseArtProfile
+> Task :app:checkReleaseDuplicateClasses
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:mergeReleaseArtProfile
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :kit-base:mergeReleaseShaders
+> Task :kit-base:compileReleaseShaders NO-SOURCE
+> Task :kit-base:generateReleaseAssets UP-TO-DATE
+> Task :kit-base:mergeReleaseAssets
+> Task :kit-compose:mergeReleaseShaders
+> Task :kit-compose:compileReleaseShaders NO-SOURCE
+> Task :kit-compose:generateReleaseAssets UP-TO-DATE
+> Task :kit-compose:mergeReleaseAssets
+> Task :app:mergeReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:extractProguardFiles
+> Task :kit-base:createFullJarRelease
+> Task :kit-base:extractProguardFiles
+> Task :app:compressReleaseAssets
+> Task :kit-base:generateReleaseLintModel
+> Task :kit-base:prepareLintJarForPublish
+> Task :kit-compose:extractProguardFiles
+> Task :kit-compose:prepareLintJarForPublish
+> Task :kit-compose:stripReleaseDebugSymbols NO-SOURCE
+> Task :kit-compose:copyReleaseJniLibsProjectAndLocalJars
+> Task :kit-compose:extractDeepLinksForAarRelease
+> Task :kit-base:stripReleaseDebugSymbols NO-SOURCE
+> Task :kit-base:copyReleaseJniLibsProjectAndLocalJars
+> Task :kit-base:extractDeepLinksForAarRelease
+> Task :kit-base:extractReleaseAnnotations
+> Task :kit-base:mergeReleaseGeneratedProguardFiles
+> Task :kit-base:mergeReleaseConsumerProguardFiles
+> Task :kit-base:mergeReleaseJavaResource
+> Task :kit-base:syncReleaseLibJars
+> Task :kit-base:bundleReleaseLocalLintAar
+> Task :kit-base:writeReleaseLintModelMetadata
+> Task :kit-compose:writeReleaseLintModelMetadata
+> Task :kit-base:generateReleaseLintVitalModel
+> Task :kit-base:lintVitalAnalyzeRelease
+[ligne masquée : signature]
+> Task :app:writeReleaseAppMetadata
+[ligne masquée : signature]
+> Task :kit-base:bundleReleaseAar
+> Task :kit-base:mapReleaseSourceSetPaths
+> Task :kit-base:mergeReleaseResources
+> Task :app:optimizeReleaseResources
+> Task :kit-compose:mapReleaseSourceSetPaths
+> Task :kit-base:verifyReleaseResources
+> Task :kit-compose:mergeReleaseResources
+> Task :kit-base:assembleRelease
+> Task :kit-compose:verifyReleaseResources
+> Task :app:mergeExtDexRelease
+> Task :kit-compose:compileReleaseKotlin
+> Task :kit-compose:compileReleaseJavaWithJavac NO-SOURCE
+> Task :kit-compose:processReleaseJavaRes
+> Task :kit-compose:bundleLibRuntimeToJarRelease
+> Task :kit-compose:bundleLibCompileToJarRelease
+> Task :kit-compose:bundleLibRuntimeToDirRelease
+> Task :kit-compose:compileReleaseUnitTestKotlin NO-SOURCE
+> Task :kit-compose:compileReleaseUnitTestJavaWithJavac NO-SOURCE
+> Task :kit-compose:processReleaseUnitTestJavaRes NO-SOURCE
+> Task :kit-compose:testReleaseUnitTest NO-SOURCE
+> Task :kit-compose:createFullJarRelease
+> Task :kit-compose:generateReleaseLintModel
+> Task :kit-compose:extractReleaseAnnotations
+> Task :kit-compose:mergeReleaseGeneratedProguardFiles
+> Task :kit-compose:mergeReleaseConsumerProguardFiles
+> Task :kit-compose:mergeReleaseJavaResource
+> Task :kit-compose:syncReleaseLibJars
+> Task :kit-compose:bundleReleaseLocalLintAar
+> Task :kit-compose:generateReleaseLintVitalModel
+> Task :kit-compose:bundleReleaseAar
+> Task :kit-compose:assembleRelease
+> Task :kit-compose:lintVitalAnalyzeRelease
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/the-french-tchou/the-french-tchou/app/src/main/java/io/github/auborddulit/tchou/ui/screens/StopsSection.kt:176:37 Condition is always 'true'.
+
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:processReleaseJavaRes
+> Task :app:bundleReleaseClassesToCompileJar
+> Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:compileReleaseUnitTestKotlin
+> Task :app:compileReleaseUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processReleaseUnitTestJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeDexRelease
+> Task :app:testReleaseUnitTest
+> Task :app:compileReleaseArtProfile
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797586587376.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/the-french-tchou/the-french-tchou/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 52s
+134 actionable tasks: 134 executed
