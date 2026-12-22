@@ -10,6 +10,7 @@ import io.github.auborddulit.tchou.net.SncfApi
 import io.github.auborddulit.tchou.net.StationHit
 import io.github.auborddulit.tchou.net.TrainSource
 import io.github.auborddulit.tchou.opendata.GtfsStore
+import io.github.auborddulit.tchou.opendata.ImportStep
 import io.github.auborddulit.tchou.opendata.OpenDataSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,8 @@ data class OpenDataStatus(
     val importedAt: Instant? = null,
     val sizeBytes: Long = 0,
     val running: Boolean = false,
-    val progress: String? = null,
-    val error: String? = null,
+    val progress: ImportStep? = null,
+    val error: Problem? = null,
 )
 
 /**
@@ -116,13 +117,13 @@ class TrainService(
     /** Télécharge et importe les horaires open data (en arrière-plan). */
     fun updateOpenData() {
         if (_openDataStatus.value.running) return
-        _openDataStatus.update { it.copy(running = true, progress = "Préparation…", error = null) }
+        _openDataStatus.update { it.copy(running = true, progress = ImportStep.Preparing, error = null) }
         scope.launch {
             val error = runCatching {
                 store.update { p -> _openDataStatus.update { it.copy(progress = p) } }
             }.exceptionOrNull()
             _openDataStatus.update {
-                it.copy(running = false, progress = null, error = error?.let { e -> networkMessage(e) })
+                it.copy(running = false, progress = null, error = error?.let { e -> networkProblem(e) })
             }
             refreshStatus()
             realtimeCache.clear()
@@ -152,10 +153,10 @@ class TrainService(
         }
     }
 
-    private fun networkMessage(e: Throwable): String = when (e) {
-        is java.net.UnknownHostException -> "Pas de réseau (ou Tchou bloquée par le pare-feu)."
-        is java.net.SocketTimeoutException -> "Le serveur des horaires ne répond pas. Réessaie plus tard."
-        else -> e.message ?: "Mise à jour impossible."
+    private fun networkProblem(e: Throwable): Problem = when (e) {
+        is java.net.UnknownHostException -> Problem.NoNetwork
+        is java.net.SocketTimeoutException -> Problem.TimetableTimeout
+        else -> e.problem(Problem.UpdateFailed)
     }
 
     /** Après une mise à jour : complète les billets à venir qui n'ont pas encore leurs arrêts. */
@@ -282,10 +283,10 @@ class TrainService(
         val own: TrainSource? =
             if (stationId.startsWith(OpenDataSource.PREFIX)) openData.takeIf { _openDataStatus.value.ready } else api()
         if (own != null) return own.board(stationId, arrivals, from, count, fetch)
-        val src = source() ?: throw java.io.IOException(noSourceMessage())
+        val src = source() ?: throw ProblemException(noSourceProblem())
         val hits = src.searchStation(name)
         val hit = hits.firstOrNull { sameStation(it.name, name) } ?: hits.firstOrNull { OpenDataSource.looseSame(it.name, name) }
-            ?: throw java.io.IOException("Gare introuvable : $name")
+            ?: throw ProblemException(Problem.StationNotFound(name))
         return src.board(hit.id, arrivals, from, count, fetch)
     }
 
@@ -294,8 +295,8 @@ class TrainService(
 
     suspend fun searchStation(name: String): List<StationHit> = source()?.searchStation(name).orEmpty()
 
-    fun noSourceMessage(s: Settings = settings.settings.value): String = when (s.source) {
-        DataSource.OPEN_DATA -> "Les horaires open data ne sont pas encore téléchargés (Réglages)."
-        DataSource.API -> "Aucune clé API SNCF n'est réglée."
+    private fun noSourceProblem(s: Settings = settings.settings.value): Problem = when (s.source) {
+        DataSource.OPEN_DATA -> Problem.TimetableMissing
+        DataSource.API -> Problem.KeyMissing
     }
 }

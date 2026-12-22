@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == "tchou") {
             val request = TchouLink.parse(intent.data?.toString())
             val ticket = request?.let { TchouLink.find(it, app.tickets.tickets.value) }
-            if (request != null && ticket == null) Toast.makeText(this, "Aucun billet pour ce train", Toast.LENGTH_LONG).show()
+            if (request != null && ticket == null) Toast.makeText(this, R.string.link_no_ticket, Toast.LENGTH_LONG).show()
             openRequest = OpenRequest(ticket?.id)
             return
         }

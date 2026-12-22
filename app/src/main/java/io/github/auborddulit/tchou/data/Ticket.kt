@@ -79,8 +79,9 @@ data class Ticket(
             return LocalTime.of(h, min)
         }
 
-        private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
-        fun formatTime(t: LocalTime?): String = t?.format(HM) ?: "--h--"
+        /** Heure affichée, sur 24 h dans les deux langues : « 16:02 ». */
+        private val HM = DateTimeFormatter.ofPattern("HH:mm")
+        fun formatTime(t: LocalTime?): String = t?.format(HM) ?: "--:--"
     }
 }
 

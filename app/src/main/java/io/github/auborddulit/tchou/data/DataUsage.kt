@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -55,8 +57,8 @@ data class DayUsage(
             return u.on(today)
         }
 
-        /** « 12,4 Mo » */
-        fun formatMb(bytes: Long): String = String.format(Locale.FRENCH, "%.1f Mo", bytes / MB.toDouble())
+        /** Nombre de Mo, écrit selon [locale] : « 12,4 » en français, « 12.4 » en anglais. */
+        fun formatMb(bytes: Long, locale: Locale): String = String.format(locale, "%.1f", bytes / MB.toDouble())
     }
 }
 
@@ -94,12 +96,25 @@ class UsageMeter(context: Context, private val today: () -> LocalDate = { LocalD
     }
 }
 
-private val HM = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-private val DM = java.time.format.DateTimeFormatter.ofPattern("dd/MM")
+/** Actualisation manuelle : de quand date le temps réel affiché. */
+sealed interface RealtimeAge {
+    /** Pas encore actualisé. */
+    data object Never : RealtimeAge
 
-/** Actualisation manuelle : « Temps réel de 15:12 » (avec la date si ce n'est pas aujourd'hui). */
-fun realtimeAtLabel(at: java.time.LocalDateTime?, now: java.time.LocalDateTime): String = when {
-    at == null -> "Temps réel pas encore actualisé"
-    at.toLocalDate() == now.toLocalDate() -> "Temps réel de ${at.format(HM)}"
-    else -> "Temps réel du ${at.format(DM)} à ${at.format(HM)}"
+    /** « Temps réel de 15:12 » */
+    data class Today(val time: String) : RealtimeAge
+
+    /** « Temps réel du 07/12 à 23:50 » */
+    data class Earlier(val day: String, val time: String) : RealtimeAge
+
+    companion object {
+        private val DM = DateTimeFormatter.ofPattern("dd/MM")
+
+        /** Pour un temps réel de [at], vu à [now] : avec la date si ce n'est pas aujourd'hui. */
+        fun of(at: LocalDateTime?, now: LocalDateTime): RealtimeAge = when {
+            at == null -> Never
+            at.toLocalDate() == now.toLocalDate() -> Today(Ticket.formatTime(at.toLocalTime()))
+            else -> Earlier(at.format(DM), Ticket.formatTime(at.toLocalTime()))
+        }
+    }
 }

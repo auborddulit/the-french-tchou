@@ -19,6 +19,8 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.ProblemException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -46,7 +48,7 @@ data class ImportResult(
     val drafts: List<TicketDraft>,
 )
 
-class ImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class ImportException(problem: Problem, cause: Throwable? = null) : ProblemException(problem, cause)
 
 object PdfImporter {
 
@@ -70,16 +72,16 @@ object PdfImporter {
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 pdf.outputStream().use { input.copyTo(it) }
-            } ?: throw ImportException("Impossible d'ouvrir le fichier.")
+            } ?: throw ImportException(Problem.FileNotOpened)
         } catch (e: SecurityException) {
-            throw ImportException("Tchou n'a pas le droit de lire ce fichier.", e)
+            throw ImportException(Problem.FileForbidden, e)
         }
 
         val drafts = mutableListOf<TicketDraft>()
         val doc = try {
             PDDocument.load(pdf)
         } catch (e: Exception) {
-            throw ImportException("Ce fichier n'est pas un PDF lisible (ou il est protégé par un mot de passe).", e)
+            throw ImportException(Problem.PdfUnreadableOrLocked, e)
         }
         doc.use {
             try {
@@ -102,9 +104,9 @@ object PdfImporter {
                     }
                 }
             } catch (e: SecurityException) {
-                throw ImportException("Ce PDF est protégé par un mot de passe.", e)
+                throw ImportException(Problem.PdfLocked, e)
             } catch (e: java.io.IOException) {
-                throw ImportException("Ce fichier n'est pas un PDF lisible.", e)
+                throw ImportException(Problem.PdfUnreadable, e)
             }
         }
 

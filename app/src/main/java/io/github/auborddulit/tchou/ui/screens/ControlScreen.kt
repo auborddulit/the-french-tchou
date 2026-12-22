@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,19 +53,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.KitTheme
 import io.github.auborddulit.kit.ModeTheme
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.Ticket
-import io.github.auborddulit.tchou.data.travellerLabel
 import io.github.auborddulit.tchou.data.travellersOf
 import io.github.auborddulit.tchou.ui.TravellerSwitch
+import io.github.auborddulit.tchou.ui.dateFormat
+import io.github.auborddulit.tchou.ui.travellerLabel
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val SHORT_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -121,11 +120,11 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
                 if (settings.maxBrightness) {
                     Icon(Icons.Outlined.LightMode, null, Modifier.size(16.dp), tint = c.accent)
                     Spacer(Modifier.size(6.dp))
-                    Text("Luminosité max", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
+                    Text(stringResource(R.string.control_brightness), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
                 }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose, modifier = Modifier.size(44.dp).clip(CircleShape).background(c.carte)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Fermer", tint = c.texte)
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), tint = c.texte)
                 }
             }
 
@@ -144,7 +143,8 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
 /** Le code d'un billet, avec le nom du passager : ils changent toujours ensemble. */
 @Composable
 private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean, onStep: (Int) -> Unit) {
-    val repo = LocalContext.current.app.tickets
+    val ctx = LocalContext.current
+    val repo = ctx.app.tickets
     val c = Kit.couleurs
     val code = remember(t.id, t.barcodeImage) {
         repo.barcodeFile(t)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
@@ -160,7 +160,7 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                listOfNotNull(t.title, t.localDate?.format(SHORT_DATE)).joinToString(" · "),
+                listOfNotNull(t.title, t.localDate?.format(ctx.dateFormat("EEE d MMM"))).joinToString(" · "),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire,
             )
             Text("${t.from} → ${t.to}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.texte, textAlign = TextAlign.Center, lineHeight = 29.sp)
@@ -170,13 +170,13 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
         Box(Modifier.fillMaxWidth().widthIn(max = 360.dp).aspectRatio(1f), contentAlignment = Alignment.Center) {
             if (code != null) {
                 Image(
-                    code, contentDescription = "Code du billet",
+                    code, contentDescription = stringResource(R.string.control_code),
                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None,
                 )
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.QrCode2, null, Modifier.size(64.dp), tint = c.texteSecondaire)
-                    Text("Aucun code n'a été trouvé dans ce PDF.\nOuvre le PDF d'origine depuis le billet.", color = c.texteSecondaire, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.control_no_code), color = c.texteSecondaire, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -184,25 +184,25 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
         if (count > 1) {
             TravellerSwitch(onPrevious = { onStep(-1) }, onNext = { onStep(1) }) {
                 Text(
-                    travellerLabel(t, index).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte,
+                    ctx.travellerLabel(t, index).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte,
                     letterSpacing = 0.5.sp, textAlign = TextAlign.Center,
                 )
                 Text(
-                    listOfNotNull("Billet ${index + 1} sur $count", t.reference.takeIf { it.isNotBlank() }?.let { "Réf. $it" }).joinToString(" · "),
+                    listOfNotNull(stringResource(R.string.ticket_number_of, "${index + 1}", "$count"), t.reference.takeIf { it.isNotBlank() }?.let { stringResource(R.string.ref_value, it) }).joinToString(" · "),
                     fontSize = 14.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
                 )
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (t.passenger.isNotBlank()) Text(t.passenger.uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
-                if (t.reference.isNotBlank()) Text("Réf. ${t.reference}", fontSize = 15.sp, color = c.texteSecondaire)
+                if (t.reference.isNotBlank()) Text(stringResource(R.string.ref_value, t.reference), fontSize = 15.sp, color = c.texteSecondaire)
             }
         }
 
         val tiles = buildList {
-            if (t.coach.isNotBlank()) add("Voiture" to t.coach)
-            if (t.seat.isNotBlank()) add("Place" to t.seat)
-            if (isEmpty() && t.travelClass.isNotBlank()) add("Classe" to t.travelClass)
+            if (t.coach.isNotBlank()) add(stringResource(R.string.coach) to t.coach)
+            if (t.seat.isNotBlank()) add(stringResource(R.string.seat) to t.seat)
+            if (isEmpty() && t.travelClass.isNotBlank()) add(stringResource(R.string.travel_class) to t.travelClass)
         }
         if (tiles.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             tiles.forEach { (label, value) ->
@@ -217,7 +217,7 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
         }
 
         if (keepScreenOn) Text(
-            "L'écran reste allumé tant que le code est affiché",
+            stringResource(R.string.control_screen_on),
             fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 20.dp),
         )
     }

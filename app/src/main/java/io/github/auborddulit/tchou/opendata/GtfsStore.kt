@@ -3,6 +3,8 @@ package io.github.auborddulit.tchou.opendata
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.ProblemException
 import io.github.auborddulit.tchou.pdf.TicketParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -107,16 +109,16 @@ class GtfsStore(private val context: Context) {
 
     // ------------------------------------------------------------------ téléchargement et import
 
-    /** Télécharge le zip GTFS et le transforme en base SQLite. [progress] reçoit un texte d'avancement. */
-    suspend fun update(progress: (String) -> Unit) = withContext(Dispatchers.IO) {
+    /** Télécharge le zip GTFS et le transforme en base SQLite. [progress] reçoit chaque étape de l'avancement. */
+    suspend fun update(progress: (ImportStep) -> Unit) = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "gtfs").apply { mkdirs() }
         val zip = File(dir, "horaires.zip")
-        progress("Téléchargement des horaires…")
+        progress(ImportStep.Download)
         val conn = URL(GTFS_URL).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 60_000
         try {
-            if (conn.responseCode !in 200..299) throw java.io.IOException("Le serveur des horaires a répondu ${conn.responseCode}.")
+            if (conn.responseCode !in 200..299) throw ProblemException(Problem.TimetableServer(conn.responseCode))
             val total = conn.contentLengthLong
             conn.inputStream.use { input ->
                 zip.outputStream().use { out ->
@@ -130,7 +132,7 @@ class GtfsStore(private val context: Context) {
                         done += n
                         if (done - last > 512 * 1024) {
                             last = done
-                            progress(if (total > 0) "Téléchargement… ${done * 100 / total} %" else "Téléchargement… ${done / 1_000_000} Mo")
+                            progress(if (total > 0) ImportStep.DownloadPercent(done * 100 / total) else ImportStep.DownloadMb(done / 1_000_000))
                         }
                     }
                 }
@@ -146,7 +148,7 @@ class GtfsStore(private val context: Context) {
                 synchronized(this@GtfsStore) {
                     db?.close(); db = null
                     File(dbFile.path + "-journal").delete()
-                    if (!tmp.renameTo(dbFile)) throw java.io.IOException("Impossible d'enregistrer les horaires.")
+                    if (!tmp.renameTo(dbFile)) throw ProblemException(Problem.TimetableNotSaved)
                 }
             }
         } finally {
@@ -154,7 +156,7 @@ class GtfsStore(private val context: Context) {
             File(tmp.path + "-journal").delete()
             zip.delete()
         }
-        progress("Horaires à jour.")
+        progress(ImportStep.Done)
     }
 
     /** Lecture CSV simple (guillemets gérés). */
@@ -193,7 +195,7 @@ class GtfsStore(private val context: Context) {
 
     private fun List<String>.col(idx: Map<String, Int>, name: String): String = idx[name]?.let { getOrNull(it) }.orEmpty()
 
-    private fun buildDatabase(zipFile: File, out: File, progress: (String) -> Unit) {
+    private fun buildDatabase(zipFile: File, out: File, progress: (ImportStep) -> Unit) {
         val d = SQLiteDatabase.openOrCreateDatabase(out, null)
         try {
             // Ces PRAGMA renvoient une ligne : Android refuse execSQL, il faut rawQuery.
@@ -219,7 +221,7 @@ class GtfsStore(private val context: Context) {
                         put("published", published); put("valid_until", until); put("imported_at", System.currentTimeMillis())
                     })
 
-                    progress("Import des gares…")
+                    progress(ImportStep.Stations)
                     val stopIns = d.compileStatement("INSERT OR REPLACE INTO stops VALUES(?,?,?)")
                     z.eachRow("stops.txt") { i, r ->
                         if (r.col(i, "location_type") != "1") return@eachRow
@@ -230,7 +232,7 @@ class GtfsStore(private val context: Context) {
                         stopIns.executeInsert()
                     }
 
-                    progress("Import des trains…")
+                    progress(ImportStep.Trains)
                     val tids = HashMap<String, Int>(80_000)
                     val tripIns = d.compileStatement("INSERT INTO trips(tid, trip_id, number, service, mode) VALUES(?,?,?,?,?)")
                     var next = 1
@@ -247,7 +249,7 @@ class GtfsStore(private val context: Context) {
                         tripIns.executeInsert()
                     }
 
-                    progress("Import du calendrier…")
+                    progress(ImportStep.Calendar)
                     val dateIns = d.compileStatement("INSERT INTO dates VALUES(?,?)")
                     z.eachRow("calendar_dates.txt") { i, r ->
                         if (r.col(i, "exception_type") != "1") return@eachRow
@@ -256,7 +258,7 @@ class GtfsStore(private val context: Context) {
                         dateIns.executeInsert()
                     }
 
-                    progress("Import des horaires…")
+                    progress(ImportStep.Times)
                     val timeIns = d.compileStatement("INSERT INTO times VALUES(?,?,?,?,?,?,?)")
                     val modeUpd = d.compileStatement("UPDATE trips SET mode=? WHERE tid=?")
                     var count = 0
@@ -273,11 +275,11 @@ class GtfsStore(private val context: Context) {
                         timeIns.bindLong(7, (r.col(i, "drop_off_type").toIntOrNull() ?: 0).toLong())
                         timeIns.executeInsert()
                         if (seq == 0) { modeUpd.bindString(1, modeFromStopId(stopId)); modeUpd.bindLong(2, tid.toLong()); modeUpd.execute() }
-                        if (++count % 50_000 == 0) progress("Import des horaires… ${count / 1000} 000 lignes")
+                        if (++count % 50_000 == 0) progress(ImportStep.TimesRows(count / 1000))
                     }
                     d.execSQL("UPDATE trips SET mode='Train' WHERE mode=''")
 
-                    progress("Index…")
+                    progress(ImportStep.Index)
                     d.execSQL("CREATE INDEX i_times_stop ON times(uic, dep)")
                     d.execSQL("CREATE INDEX i_times_trip ON times(tid, seq)")
                     d.execSQL("CREATE INDEX i_trips_number ON trips(number)")

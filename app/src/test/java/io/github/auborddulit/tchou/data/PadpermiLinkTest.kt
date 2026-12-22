@@ -27,9 +27,9 @@ class PadpermiLinkTest {
 
     @Test fun departMoinsDixMinutes() {
         val a = PadpermiLink.actions(listOf(t), at("2026-12-20T06:00"))
-        assertEquals("Rejoindre la gare de départ", a[0].label)
+        assertEquals(PadpermiLink.Kind.JOIN, a[0].kind)
         assertEquals("padpermi://itineraire?gare=Montpellier%20St%20Roch&heure=2026-12-20T08:02&sens=arriver", a[0].link)
-        assertEquals("Continuer après l'arrivée", a[1].label)
+        assertEquals(PadpermiLink.Kind.CONTINUE, a[1].kind)
         assertEquals("padpermi://itineraire?gare=Paris%20Gare%20de%20Lyon&heure=2026-12-20T11:30&sens=partir", a[1].link)
     }
 
@@ -67,7 +67,7 @@ class PadpermiLinkTest {
 
     @Test fun trainPartiPuisBilletPasse() {
         val parti = PadpermiLink.actions(listOf(t), at("2026-12-20T09:00"))
-        assertEquals(listOf("Continuer après l'arrivée"), parti.map { it.label })
+        assertEquals(listOf(PadpermiLink.Kind.CONTINUE), parti.map { it.kind })
         assertTrue(PadpermiLink.actions(listOf(t), at("2026-12-20T11:31")).isEmpty())
         // En retard : « Continuer » reste jusqu'à l'arrivée réelle.
         assertEquals(1, PadpermiLink.actions(listOf(t), at("2026-12-20T11:40")) { live(it, depTo = "08:32", arrTo = "11:50") }.size)

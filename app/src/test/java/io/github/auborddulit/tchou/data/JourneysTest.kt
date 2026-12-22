@@ -92,8 +92,8 @@ class JourneysTest {
         assertEquals(listOf("m", "p"), travellersOf(paul, all).map { it.id })
         assertEquals(listOf("x"), travellersOf(autreTrain, all).map { it.id })
         assertEquals(listOf(listOf("m", "p"), listOf("x"), listOf("y")), groupByTrain(all).map { g -> g.map { it.id } })
-        assertEquals("Paul Dupont", travellerLabel(paul, 1))
-        assertEquals("Billet 2", travellerLabel(paul.copy(passenger = ""), 1))
+        assertEquals("Paul Dupont", travellerName(paul))
+        assertNull(travellerName(paul.copy(passenger = "")))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.github.auborddulit.tchou.net
 
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.ProblemException
 import io.github.auborddulit.tchou.data.sameStation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -14,7 +16,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -23,7 +24,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-class ApiException(message: String, val code: Int? = null) : IOException(message)
+class ApiException(problem: Problem, val code: Int? = null) : ProblemException(problem)
 
 /** Un arrêt d'un train tel que le renvoie la SNCF. */
 data class RunStop(val name: String, val stationId: String, val arrival: LocalTime?, val departure: LocalTime?)
@@ -120,11 +121,11 @@ class SncfApi(
                 ?.let { Download.body(it, conn.contentEncoding) { n -> if (counted) onBytes(n) } }
                 ?.toString(Charsets.UTF_8).orEmpty()
             when {
-                code == 401 || code == 403 -> throw ApiException("Clé API SNCF refusée.", code)
-                code == 429 -> throw ApiException("Trop de demandes à l'API SNCF, réessaie plus tard.", code)
+                code == 401 || code == 403 -> throw ApiException(Problem.KeyRefused, code)
+                code == 429 -> throw ApiException(Problem.TooManyRequests, code)
                 // Navitia répond 404 quand il n'y a « pas de résultat » (aucun départ, train inconnu…).
                 code == 404 -> JsonObject(emptyMap())
-                code !in 200..299 -> throw ApiException("Le serveur SNCF a répondu $code.", code)
+                code !in 200..299 -> throw ApiException(Problem.SncfServer(code), code)
                 else -> json.parseToJsonElement(body).obj() ?: JsonObject(emptyMap())
             }
         } finally {
