@@ -3,6 +3,7 @@ package io.github.auborddulit.tchou.ui
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -10,6 +11,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.ui.screens.AboutScreen
 import io.github.auborddulit.tchou.ui.screens.ControlScreen
 import io.github.auborddulit.tchou.ui.screens.EditScreen
@@ -112,7 +114,7 @@ fun TchouNav(importRequests: Int, openRequest: OpenRequest? = null) {
             val a = entry.arguments
             StationScreen(
                 stationId = a?.getString("id").orEmpty(),
-                stationName = a?.getString("nom").orEmpty().ifBlank { "Gare" },
+                stationName = a?.getString("nom").orEmpty().ifBlank { stringResource(R.string.station_default) },
                 from = a?.getString("depuis")?.takeIf { it.isNotBlank() }
                     ?.let { runCatching { LocalDateTime.parse(it, Routes.FROM_FMT) }.getOrNull() },
                 onBack = { nav.popBackStack() },

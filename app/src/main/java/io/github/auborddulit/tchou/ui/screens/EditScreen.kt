@@ -23,7 +23,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.ui.TicketForm
 import io.github.auborddulit.kit.BoutonPrincipal
@@ -47,14 +49,14 @@ fun EditScreen(id: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        EnTeteSecondaire("Modifier le billet", onRetour = onDone)
+        EnTeteSecondaire(stringResource(R.string.edit_title), onRetour = onDone)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp)) {
             TicketFormFields(form) { form = it }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BoutonSecondaire("Annuler", onClick = onDone, modifier = Modifier.weight(1f))
+            BoutonSecondaire(stringResource(R.string.cancel), onClick = onDone, modifier = Modifier.weight(1f))
             BoutonPrincipal(
-                "Enregistrer",
+                stringResource(R.string.save),
                 actif = form.valid,
                 onClick = {
                     val f = form

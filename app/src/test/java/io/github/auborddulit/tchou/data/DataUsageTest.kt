@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 class DataUsageTest {
 
@@ -95,14 +96,15 @@ class DataUsageTest {
     }
 
     @Test fun volumeAffiche() {
-        assertEquals("12,4 Mo", DayUsage.formatMb(12_400_000))
-        assertEquals("0,0 Mo", DayUsage.formatMb(0))
+        assertEquals("12,4", DayUsage.formatMb(12_400_000, Locale.FRANCE))
+        assertEquals("0,0", DayUsage.formatMb(0, Locale.FRANCE))
+        assertEquals("12.4", DayUsage.formatMb(12_400_000, Locale.UK))
     }
 
     @Test fun heureDuTempsReel() {
         val now = day.atTime(15, 40)
-        assertEquals("Temps réel de 15:12", realtimeAtLabel(day.atTime(15, 12), now))
-        assertEquals("Temps réel du 07/12 à 23:50", realtimeAtLabel(day.minusDays(1).atTime(23, 50), now))
-        assertEquals("Temps réel pas encore actualisé", realtimeAtLabel(null, now))
+        assertEquals(RealtimeAge.Today("15:12"), RealtimeAge.of(day.atTime(15, 12), now))
+        assertEquals(RealtimeAge.Earlier("07/12", "23:50"), RealtimeAge.of(day.minusDays(1).atTime(23, 50), now))
+        assertEquals(RealtimeAge.Never, RealtimeAge.of(null, now))
     }
 }

@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.data.Ticket
@@ -41,21 +43,17 @@ fun UsageAlert(enabled: Boolean) {
     shownMb?.let { mb ->
         AlertDialog(
             onDismissRequest = { shownMb = null },
-            title = { Text("$mb Mo téléchargés aujourd'hui") },
+            title = { Text(stringResource(R.string.usage_alert_title, "$mb")) },
             text = {
-                Text(
-                    "Le temps réel a téléchargé $mb Mo sur données mobiles aujourd'hui. " +
-                        "En actualisation manuelle, rien n'est téléchargé sans ton appui sur « Actualiser ». " +
-                        "Tu pourras changer ce choix dans Réglages.",
-                )
+                Text(stringResource(R.string.usage_alert_text, "$mb"))
             },
             confirmButton = {
                 TextButton(onClick = {
                     settings.update { it.copy(realtimeMode = RealtimeMode.MANUAL) }
                     shownMb = null
-                }) { Text("Passer en actualisation manuelle") }
+                }) { Text(stringResource(R.string.usage_alert_manual)) }
             },
-            dismissButton = { TextButton(onClick = { shownMb = null }) { Text("Continuer en automatique") } },
+            dismissButton = { TextButton(onClick = { shownMb = null }) { Text(stringResource(R.string.usage_alert_keep)) } },
         )
     }
 }

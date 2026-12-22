@@ -85,5 +85,5 @@ fun groupByTrain(list: List<Ticket>): List<List<Ticket>> {
     return groups.map { g -> g.sortedWith(compareBy({ it.createdAt }, { it.id })) }
 }
 
-/** Nom affiché pour un passager d'un groupe : son nom, sinon « Billet 2 ». */
-fun travellerLabel(t: Ticket, index: Int): String = t.passenger.ifBlank { "Billet ${index + 1}" }
+/** Nom d'un passager d'un groupe, ou null si le billet ne le dit pas (l'écran affiche alors « Billet 2 »). */
+fun travellerName(t: Ticket): String? = t.passenger.ifBlank { null }

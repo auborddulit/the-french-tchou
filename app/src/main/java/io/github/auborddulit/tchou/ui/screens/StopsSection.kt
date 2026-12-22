@@ -1,5 +1,6 @@
 package io.github.auborddulit.tchou.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,8 +38,12 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.data.TrainPosition
 import io.github.auborddulit.tchou.data.TrainTimeline
 import io.github.auborddulit.tchou.data.trainTimeline
@@ -113,6 +118,7 @@ fun StopsSection(
     manual: ManualRefresh? = null,
     onStation: (id: String, name: String) -> Unit,
 ) {
+    val ctx = LocalContext.current
     val c = Kit.couleurs
     var open by rememberSaveable(t.id) { mutableStateOf(true) }
     val items = buildItems(t, stops)
@@ -155,26 +161,26 @@ fun StopsSection(
         ) {
             Icon(Icons.Outlined.Timeline, null, tint = c.accent)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Arrêts du train", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+                Text(stringResource(R.string.stops_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
                 Text(
-                    "${stops.first().name} → ${stops.last().name} · $rideCount arrêts sur ton trajet",
+                    pluralStringResource(R.plurals.stops_summary, rideCount, stops.first().name, stops.last().name, "$rideCount"),
                     fontSize = 13.sp, color = c.texteSecondaire,
                 )
             }
             Icon(
                 if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (open) "Replier" else "Déplier", tint = c.texteSecondaire,
+                contentDescription = stringResource(if (open) R.string.stops_collapse else R.string.stops_expand), tint = c.texteSecondaire,
             )
         }
         if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoBox("Provenance", if (stops.indexOfStation(t.from) == 0) "${stops.first().name} (origine)" else stops.first().name, Modifier.weight(1f))
-                InfoBox("Destination finale", stops.last().name, Modifier.weight(1f))
+                InfoBox(stringResource(R.string.stops_origin_label), if (stops.indexOfStation(t.from) == 0) stringResource(R.string.stops_origin_value, stops.first().name) else stops.first().name, Modifier.weight(1f))
+                InfoBox(stringResource(R.string.stops_final), stops.last().name, Modifier.weight(1f))
             }
             if (realtime != null) RealtimeLine(t, realtime, stops.getOrNull(stops.indexOfStation(t.from))?.name ?: t.from, manual)
             else if (manual != null) ManualRefreshRow(null, manual.refreshing, manual.onRefresh)
             if (position != null && timeline != null) PositionLine(t, stops, timeline, position, now)
-            Text("Touche une gare pour voir ses départs et arrivées.", fontSize = 13.sp, color = c.texteSecondaire)
+            Text(stringResource(R.string.stops_help), fontSize = 13.sp, color = c.texteSecondaire)
             Box {
                 Column {
                     items.forEachIndexed { index, item ->
@@ -186,7 +192,7 @@ fun StopsSection(
                         when (item) {
                             is StopItem.Gap -> GapRow(
                                 item.count,
-                                if (trainGap == index && position != null) trainWhere(position, stops) else null,
+                                if (trainGap == index && position != null) ctx.trainInGap(position, stops) else null,
                                 measure,
                             )
                             is StopItem.Stop -> StopRow(item, prev, next, realtime, onStation, measure)
@@ -237,9 +243,9 @@ private fun InfoBox(label: String, value: String, modifier: Modifier) {
     }
 }
 
-private fun minutesAgo(at: LocalDateTime): String {
+private fun Context.updatedAgo(at: LocalDateTime): String {
     val m = Duration.between(at, LocalDateTime.now(Ticket.ZONE)).toMinutes()
-    return if (m < 1) "à l'instant" else "il y a $m min"
+    return if (m < 1) getString(R.string.stops_updated_now) else getString(R.string.stops_updated_ago, "$m")
 }
 
 @Composable
@@ -249,21 +255,21 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual:
     // Même lecture que la carte de l'accueil. [boardName] : la gare de montée telle que la nomme la liste des arrêts.
     val board = rt.updateFor(boardName) ?: rt.updateFor(t.from)
     val (text, bad) = when (val st = RealtimeStatus.of(rt, t.from, t.to, boardName)) {
-        RealtimeStatus.Cancelled -> "train supprimé" to true
-        RealtimeStatus.StopDeleted -> "arrêt supprimé à ${t.from}" to true
-        is RealtimeStatus.Delayed -> "départ +${st.minutes} min (${Ticket.formatTime(board?.newDeparture)})" to true
-        RealtimeStatus.Disrupted -> "perturbation signalée" to true
-        RealtimeStatus.Unknown -> "aucun retard signalé" to false
-        RealtimeStatus.OnTime -> "à l'heure" to false
+        RealtimeStatus.Cancelled -> stringResource(R.string.stops_cancelled) to true
+        RealtimeStatus.StopDeleted -> stringResource(R.string.stops_stop_cancelled, t.from) to true
+        is RealtimeStatus.Delayed -> stringResource(R.string.stops_delayed, "${st.minutes}", Ticket.formatTime(board?.newDeparture)) to true
+        RealtimeStatus.Disrupted -> stringResource(R.string.stops_disrupted) to true
+        RealtimeStatus.Unknown -> stringResource(R.string.stops_unknown) to false
+        RealtimeStatus.OnTime -> stringResource(R.string.stops_on_time) to false
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (bad) warn else c.accent))
-            Text("Temps réel : ", fontSize = 13.sp, color = c.texteSecondaire)
+            Text(stringResource(R.string.stops_realtime), fontSize = 13.sp, color = c.texteSecondaire)
             Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (bad) warn else c.texte, modifier = Modifier.weight(1f, fill = false))
         }
         if (manual != null) ManualRefreshRow(rt.fetchedAt, manual.refreshing, manual.onRefresh)
-        else Text("Mis à jour ${minutesAgo(rt.fetchedAt)}", fontSize = 12.sp, color = c.texteSecondaire)
+        else Text(LocalContext.current.updatedAgo(rt.fetchedAt), fontSize = 12.sp, color = c.texteSecondaire)
         val why = listOfNotNull(rt.cause, rt.message).distinct().joinToString(" · ")
         if (bad && why.isNotBlank()) Text(why, fontSize = 13.sp, color = c.texte)
     }
@@ -282,8 +288,7 @@ private fun GapRow(count: Int, trainLabel: String? = null, modifier: Modifier = 
         }
         Spacer(Modifier.width(10.dp))
         Text(
-            trainLabel?.let { "Le train est ${it.replaceFirstChar { ch -> ch.lowercase() }}" }
-                ?: if (count > 1) "$count autres arrêts" else "1 autre arrêt",
+            trainLabel ?: pluralStringResource(R.plurals.stops_hidden, count, "$count"),
             fontSize = 13.sp,
             fontWeight = if (trainLabel != null) FontWeight.SemiBold else FontWeight.Normal,
             color = if (trainLabel != null) c.texte else c.texteSecondaire,
@@ -364,7 +369,11 @@ private fun StopRow(
                 modifier = Modifier.weight(1f),
             )
             val badge = when (item.kind) {
-                Kind.BOARD -> "Montée"; Kind.ALIGHT -> "Descente"; Kind.ORIGIN -> "Origine"; Kind.TERMINUS -> "Terminus"; else -> null
+                Kind.BOARD -> stringResource(R.string.stops_board)
+                Kind.ALIGHT -> stringResource(R.string.stops_alight)
+                Kind.ORIGIN -> stringResource(R.string.stops_origin)
+                Kind.TERMINUS -> stringResource(R.string.stops_terminus)
+                Kind.RIDE -> null
             }
             if (badge != null) Text(
                 badge, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -378,45 +387,53 @@ private fun StopRow(
 }
 
 /** « Entre Narbonne et Béziers » ou « À l'arrêt à Sète ». */
-private fun trainWhere(p: TrainPosition, stops: List<TrainStop>): String = when (p) {
-    is TrainPosition.AtStop -> "À l'arrêt à ${stops[p.index].name}"
-    is TrainPosition.Between -> "Entre ${stops[p.from].name} et ${stops[p.to].name}"
+private fun Context.trainWhere(p: TrainPosition, stops: List<TrainStop>): String = when (p) {
+    is TrainPosition.AtStop -> getString(R.string.position_at_stop, stops[p.index].name)
+    is TrainPosition.Between -> getString(R.string.position_between, stops[p.from].name, stops[p.to].name)
 }
 
-private fun inMinutes(from: LocalDateTime, to: LocalDateTime): String {
+/** La même position en phrase, sur la ligne des arrêts repliés : « Le train est entre Narbonne et Béziers ». */
+private fun Context.trainInGap(p: TrainPosition, stops: List<TrainStop>): String = when (p) {
+    is TrainPosition.AtStop -> getString(R.string.position_train_at_stop, stops[p.index].name)
+    is TrainPosition.Between -> getString(R.string.position_train_between, stops[p.from].name, stops[p.to].name)
+}
+
+/** « arrive à Sète dans 12 min », pour un train attendu à [station] à [to]. */
+private fun Context.reaches(station: String, from: LocalDateTime, to: LocalDateTime): String {
     val m = Duration.between(from, to).toMinutes()
     return when {
-        m < 1 -> "dans un instant"
-        m < 60 -> "dans $m min"
-        else -> "dans ${m / 60} h ${"%02d".format(m % 60)}"
+        m < 1 -> getString(R.string.position_reaches_now, station)
+        m < 60 -> getString(R.string.position_reaches_minutes, station, "$m")
+        else -> getString(R.string.position_reaches_hours, station, "${m / 60}", "${m % 60}".padStart(2, '0'))
     }
 }
 
 /** Ligne de résumé : où est le train, et quand il arrive à ma gare. */
 @Composable
 private fun PositionLine(t: Ticket, stops: List<TrainStop>, tl: TrainTimeline, p: TrainPosition, now: LocalDateTime) {
+    val ctx = LocalContext.current
     val c = Kit.couleurs
     val board = stops.indexOfStation(t.from)
     val alight = stops.indexOfStation(t.to, last = true)
     // Dernier arrêt déjà atteint (ou quitté) par le train.
     val reached = when (p) { is TrainPosition.AtStop -> p.index; is TrainPosition.Between -> p.from }
-    val where = when (p) {
-        is TrainPosition.AtStop -> trainWhere(p, stops) + (p.leaves?.takeIf { it.isAfter(now) }?.let { " · repart à ${Ticket.formatTime(it.toLocalTime())}" } ?: "")
-        is TrainPosition.Between -> trainWhere(p, stops)
+    val leaves = when (p) {
+        is TrainPosition.AtStop -> p.leaves?.takeIf { it.isAfter(now) }?.let { ctx.getString(R.string.position_leaves, Ticket.formatTime(it.toLocalTime())) }
+        is TrainPosition.Between -> null
     }
     val next = when {
-        board >= 0 && reached < board -> " · arrive à ${stops[board].name} ${inMinutes(now, tl.passage(board))}"
-        alight > board && board >= 0 && reached < alight -> " · arrivée à ${stops[alight].name} vers ${Ticket.formatTime(tl.passage(alight).toLocalTime())}"
-        else -> ""
+        board >= 0 && reached < board -> ctx.reaches(stops[board].name, now, tl.passage(board))
+        alight > board && board >= 0 && reached < alight -> ctx.getString(R.string.position_arrival, stops[alight].name, Ticket.formatTime(tl.passage(alight).toLocalTime()))
+        else -> null
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(16.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Train, null, Modifier.size(11.dp), tint = c.surAccent)
         }
-        Text(where + next, fontSize = 13.sp, color = c.texte, lineHeight = 18.sp)
+        Text(listOfNotNull(ctx.trainWhere(p, stops), leaves, next).joinToString(" · "), fontSize = 13.sp, color = c.texte, lineHeight = 18.sp)
     }
     Text(
-        "Position estimée d'après les horaires et les retards annoncés.",
+        stringResource(R.string.position_estimated),
         fontSize = 12.sp, color = c.texteSecondaire,
     )
 }

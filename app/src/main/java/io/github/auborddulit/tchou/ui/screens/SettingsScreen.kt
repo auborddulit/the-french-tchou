@@ -1,7 +1,11 @@
 package io.github.auborddulit.tchou.ui.screens
 
+import android.app.LocaleManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
@@ -21,6 +25,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import io.github.auborddulit.tchou.data.FavoriteStation
 import io.github.auborddulit.tchou.data.DataSource
 import io.github.auborddulit.tchou.data.OpenDataStatus
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.problem
 import io.github.auborddulit.tchou.data.DayUsage
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.data.Settings
@@ -33,8 +39,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.auborddulit.tchou.data.Ticket
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import io.github.auborddulit.tchou.net.SncfApi
 import io.github.auborddulit.tchou.net.StationHit
 import android.widget.Toast
@@ -72,16 +76,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.BuildConfig
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.ui.dateFormat
+import io.github.auborddulit.tchou.ui.megabytes
 import io.github.auborddulit.tchou.ui.tchouFieldColors
+import io.github.auborddulit.tchou.ui.text
+import io.github.auborddulit.kit.Aide
 import io.github.auborddulit.kit.Carte
 import io.github.auborddulit.kit.EnTeteSecondaire
 import io.github.auborddulit.kit.Kit
@@ -92,6 +103,7 @@ import io.github.auborddulit.kit.SectionApparence
 import io.github.auborddulit.kit.Selecteur
 import io.github.auborddulit.kit.Separateur
 import io.github.auborddulit.kit.TitreSection
+import io.github.auborddulit.kit.base.R as KitR
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -108,7 +120,7 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
             val ok = runCatching {
                 ctx.contentResolver.openOutputStream(uri)?.use { ctx.app.tickets.exportTo(it) } ?: error("flux")
             }.isSuccess
-            Toast.makeText(ctx, if (ok) "Sauvegarde enregistrée." else "La sauvegarde a échoué.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, if (ok) R.string.settings_exported else R.string.settings_export_failed, Toast.LENGTH_LONG).show()
         }
     }
     val restorer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -118,7 +130,8 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
             }.getOrNull()
             Toast.makeText(
                 ctx,
-                if (n == null) "Ce fichier n'est pas une sauvegarde Tchou." else "$n billet(s) restauré(s).",
+                if (n == null) ctx.getString(R.string.settings_not_a_backup)
+                else ctx.resources.getQuantityString(R.plurals.settings_restored, n, "$n"),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -128,17 +141,17 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
         Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        EnTeteSecondaire("Réglages", onRetour = onBack)
-        // Ordre du kit : les réglages propres à Tchou, puis Apparence, Mes données et L'appli.
+        EnTeteSecondaire(stringResource(KitR.string.kit_reglages), onRetour = onBack)
+        // Ordre du kit : les réglages propres à Tchou, puis Apparence, Langue, Mes données et L'appli.
         Column(Modifier.padding(horizontal = 20.dp)) {
-            TitreSection("Au contrôle")
+            TitreSection(stringResource(R.string.settings_control))
             Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
-                LigneInterrupteur("Luminosité au maximum", s.maxBrightness, { v -> repo.update { it.copy(maxBrightness = v) } })
+                LigneInterrupteur(stringResource(R.string.settings_brightness), s.maxBrightness, { v -> repo.update { it.copy(maxBrightness = v) } })
                 Separateur()
-                LigneInterrupteur("Garder l'écran allumé", s.keepScreenOn, { v -> repo.update { it.copy(keepScreenOn = v) } })
+                LigneInterrupteur(stringResource(R.string.settings_screen_on), s.keepScreenOn, { v -> repo.update { it.copy(keepScreenOn = v) } })
             }
 
-            TitreSection("Horaires et temps réel")
+            TitreSection(stringResource(R.string.settings_realtime))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 SncfSection()
                 RealtimeUsageCard()
@@ -149,20 +162,64 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
                 accent = s.accent, onAccent = { a -> repo.update { it.copy(accent = a) } },
             )
 
-            TitreSection("Mes données")
+            // Langue par appli : Android 13 et plus. Avant, l'appli suit la langue du téléphone.
+            if (Build.VERSION.SDK_INT >= 33) LanguageSection()
+
+            TitreSection(stringResource(KitR.string.kit_section_mes_donnees))
             Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
-                LigneReglage("Exporter une sauvegarde", onClick = { exporter.launch("tchou-sauvegarde-${LocalDate.now()}.zip") })
+                LigneReglage(stringResource(R.string.settings_export), onClick = { exporter.launch(ctx.getString(R.string.settings_backup_file, "${LocalDate.now()}")) })
                 Separateur()
-                LigneReglage("Restaurer une sauvegarde", onClick = { restorer.launch(arrayOf("application/zip", "application/octet-stream")) })
+                LigneReglage(stringResource(R.string.settings_restore), onClick = { restorer.launch(arrayOf("application/zip", "application/octet-stream")) })
             }
 
-            TitreSection("L'appli")
+            TitreSection(stringResource(KitR.string.kit_section_l_appli))
             Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
-                LigneReglage("À propos", onClick = onAbout)
+                LigneReglage(stringResource(KitR.string.kit_a_propos), onClick = onAbout)
             }
 
             PiedDeVersion("The French Tchou ${BuildConfig.VERSION_NAME}")
         }
+    }
+}
+
+/** Langue de l'appli ; [tag] null : celle du téléphone. */
+private enum class AppLanguage(val tag: String?) { SYSTEM(null), FRENCH("fr"), ENGLISH("en") }
+
+/**
+ * Choix de la langue, gardé par Android (langue par appli), pas dans les réglages de Tchou :
+ * c'est le même choix que dans les réglages d'Android. Android recrée l'écran dans la nouvelle langue.
+ */
+@RequiresApi(33)
+@Composable
+private fun LanguageSection() {
+    val ctx = LocalContext.current
+    val manager = remember(ctx) { ctx.getSystemService(LocaleManager::class.java) }
+    fun current(): AppLanguage {
+        val tag = manager.applicationLocales.get(0)?.language
+        return AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.SYSTEM
+    }
+    var chosen by remember { mutableStateOf(current()) }
+    // Le choix a pu changer dans les réglages d'Android pendant que l'appli était en arrière-plan.
+    LifecycleResumeEffect(manager) {
+        chosen = current()
+        onPauseOrDispose { }
+    }
+
+    TitreSection(stringResource(KitR.string.kit_section_langue))
+    Carte {
+        Selecteur(
+            options = listOf(
+                AppLanguage.SYSTEM to stringResource(KitR.string.kit_langue_systeme),
+                AppLanguage.FRENCH to stringResource(R.string.settings_language_french),
+                AppLanguage.ENGLISH to stringResource(R.string.settings_language_english),
+            ),
+            choisi = chosen,
+            onChoix = { l ->
+                chosen = l
+                manager.applicationLocales = l.tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
+            },
+        )
+        Aide(stringResource(R.string.settings_language_help))
     }
 }
 
@@ -179,11 +236,11 @@ private fun SncfSection() {
 
     Carte {
         Text(
-            "Arrêts de tes trains, retards en temps réel et tableaux des gares. Choisis d'où viennent ces informations.",
+            stringResource(R.string.source_help),
             fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
         )
         Selecteur(
-            options = DataSource.entries.map { it to it.label },
+            options = DataSource.entries.map { it to ctx.text(it) },
             choisi = s.source, onChoix = { v -> repo.update { it.copy(source = v) } },
         )
         when (s.source) {
@@ -193,16 +250,16 @@ private fun SncfSection() {
 
         if (ctx.app.trains.available(s, od)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
-            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+            Text(stringResource(R.string.source_favorites), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
             if (s.favorites.isEmpty()) Text(
-                "Aucune pour l'instant. Ajoute-en ici, ou avec l'étoile d'un tableau de gare.",
+                stringResource(R.string.source_no_favorites),
                 fontSize = 13.sp, color = c.texteSecondaire,
             )
             s.favorites.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = c.accent)
                     Text(f.name, fontSize = 15.sp, color = c.texte, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.texteSecondaire) }
+                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, stringResource(R.string.source_remove, f.name), tint = c.texteSecondaire) }
                 }
             }
             StationSearch { hit -> if (!s.isFavorite(hit.id)) repo.toggleFavorite(FavoriteStation(hit.id, hit.name)) }
@@ -210,48 +267,46 @@ private fun SncfSection() {
     }
 }
 
-private val DMY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH)
-
 @Composable
 private fun OpenDataFields(od: OpenDataStatus, autoUpdate: Boolean) {
     val ctx = LocalContext.current
     val c = Kit.couleurs
     val repo = ctx.app.settings
     Text(
-        "Sans clé ni compte. Les horaires SNCF (TGV, Intercités, TER) sont téléchargés une fois (environ 6 Mo), " +
-            "puis tout fonctionne hors ligne. Seuls les retards demandent le réseau (environ 1 Mo à chaque actualisation). " +
-            "Les voies ne sont pas disponibles.",
+        stringResource(R.string.open_data_help),
         fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
     )
     val line = when {
-        od.running -> od.progress ?: "Mise à jour…"
-        od.ready -> buildString {
-            append("Horaires jusqu'au ")
-            append(od.validUntil?.format(DMY) ?: "?")
-            od.importedAt?.let { append(" · mis à jour le ").append(it.atZone(Ticket.ZONE).toLocalDate().format(DMY)) }
-            if (od.sizeBytes > 0) append(" · ").append(od.sizeBytes / 1_000_000).append(" Mo sur le téléphone")
+        od.running -> od.progress?.let { ctx.text(it) } ?: stringResource(R.string.open_data_updating)
+        od.ready -> {
+            val dmy = ctx.dateFormat("d MMMM yyyy")
+            listOfNotNull(
+                ctx.getString(R.string.open_data_until, od.validUntil?.format(dmy) ?: "?"),
+                od.importedAt?.let { ctx.getString(R.string.open_data_imported, it.atZone(Ticket.ZONE).toLocalDate().format(dmy)) },
+                if (od.sizeBytes > 0) ctx.getString(R.string.open_data_size, "${od.sizeBytes / 1_000_000}") else null,
+            ).joinToString(" · ")
         }
-        else -> "Horaires pas encore téléchargés."
+        else -> stringResource(R.string.open_data_missing)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (od.ready && !od.running) c.accent else c.texteSecondaire))
         Text(line, fontSize = 13.sp, color = c.texte, lineHeight = 18.sp, modifier = Modifier.weight(1f))
     }
-    od.error?.let { Text(it, fontSize = 13.sp, color = c.texte) }
+    od.error?.let { Text(ctx.text(it), fontSize = 13.sp, color = c.texte) }
     OutlinedButton(
         onClick = { ctx.app.trains.updateOpenData() },
         enabled = !od.running,
         modifier = Modifier.fillMaxWidth(),
         border = BorderStroke(1.dp, c.separateur),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = c.texte),
-    ) { Text(if (od.running) "Mise à jour…" else if (od.ready) "Mettre à jour maintenant" else "Télécharger les horaires") }
+    ) { Text(stringResource(if (od.running) R.string.open_data_updating else if (od.ready) R.string.open_data_update else R.string.open_data_download)) }
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Switch) { repo.update { it.copy(autoUpdate = !autoUpdate) } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Mise à jour automatique", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
-            Text("Chaque semaine, seulement en Wi-Fi", fontSize = 13.sp, color = c.texteSecondaire)
+            Text(stringResource(R.string.open_data_auto), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
+            Text(stringResource(R.string.open_data_auto_help), fontSize = 13.sp, color = c.texteSecondaire)
         }
         Switch(
             checked = autoUpdate, onCheckedChange = { v -> repo.update { it.copy(autoUpdate = v) } },
@@ -273,19 +328,18 @@ private fun ApiKeyFields() {
     var testing by remember { mutableStateOf(false) }
 
     Text(
-        "Avec une clé personnelle (gratuite, sur demande à la SNCF) : mêmes informations, plus les voies quand la SNCF les publie. " +
-            "Chaque écran fait des demandes en ligne.",
+        stringResource(R.string.api_help),
         fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
     )
         OutlinedTextField(
             value = key, onValueChange = { key = it.trim() },
-            label = { Text("Clé API SNCF") }, singleLine = true,
+            label = { Text(stringResource(R.string.api_key)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(onClick = { show = !show }) {
-                    Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (show) "Masquer la clé" else "Afficher la clé", tint = c.texteSecondaire)
+                    Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (show) R.string.api_key_hide else R.string.api_key_show), tint = c.texteSecondaire)
                 }
             },
             colors = tchouFieldColors(),
@@ -295,26 +349,27 @@ private fun ApiKeyFields() {
                 onClick = {
                     repo.update { it.copy(apiKey = key) }
                     if (key.isBlank()) {
-                        status = "Clé effacée."
+                        status = ctx.getString(R.string.api_key_erased)
                     } else {
                     testing = true
                     scope.launch {
                         status = try {
-                            SncfApi(key).check(); "Clé enregistrée et acceptée par la SNCF."
+                            SncfApi(key).check(); ctx.getString(R.string.api_key_accepted)
                         } catch (e: Exception) {
                             // Message précis, pour comprendre ce qui bloque (pare-feu, DNS, délai, clé…).
-                            val detail = "${e.javaClass.simpleName}: ${e.message ?: "sans détail"}"
-                            when (e) {
+                            val detail = "${e.javaClass.simpleName}: ${ctx.text(e.problem(Problem.Raw(ctx.getString(R.string.api_key_no_detail))))}"
+                            val what = when (e) {
                                 is java.net.UnknownHostException ->
-                                    "Clé enregistrée, mais le nom api.sncf.com est introuvable (DNS ou accès réseau bloqué pour Tchou).\n$detail"
+                                    ctx.getString(R.string.api_key_dns)
                                 is java.net.SocketTimeoutException ->
-                                    "Clé enregistrée, mais le serveur SNCF ne répond pas à temps.\n$detail"
+                                    ctx.getString(R.string.api_key_timeout)
                                 is java.net.ConnectException, is java.net.SocketException ->
-                                    "Clé enregistrée, mais la connexion au serveur SNCF est refusée ou coupée.\n$detail"
+                                    ctx.getString(R.string.api_key_refused_connection)
                                 is javax.net.ssl.SSLException ->
-                                    "Clé enregistrée, mais la connexion sécurisée a échoué.\n$detail"
-                                else -> (e.message ?: "La clé n'a pas pu être vérifiée.") + "\n$detail"
+                                    ctx.getString(R.string.api_key_ssl)
+                                else -> ctx.text(e.problem(Problem.Raw(ctx.getString(R.string.api_key_unchecked))))
                             }
+                            "$what\n$detail"
                         } finally { testing = false }
                     }
                     }
@@ -323,13 +378,13 @@ private fun ApiKeyFields() {
                 modifier = Modifier.weight(1f),
                 border = BorderStroke(1.dp, c.separateur),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = c.texte),
-            ) { Text(if (testing) "Vérification…" else "Enregistrer") }
+            ) { Text(stringResource(if (testing) R.string.api_key_checking else R.string.save)) }
             TextButton(
                 onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_URL))) }
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text("Obtenir une clé", color = c.texteAccentDoux, fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.api_key_get), color = c.texteAccentDoux, fontWeight = FontWeight.SemiBold) }
         }
         status?.let { Text(it, fontSize = 13.sp, color = c.texte) }
 }
@@ -345,19 +400,15 @@ private fun RealtimeUsageCard() {
     val today = remember(counted) { ctx.app.trains.usage.current() }
 
     Carte {
-        Text("Actualisation du temps réel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+        Text(stringResource(R.string.usage_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
         Selecteur(
-            options = RealtimeMode.entries.map { it to it.label },
+            options = RealtimeMode.entries.map { it to ctx.text(it) },
             choisi = s.realtimeMode, onChoix = { m -> repo.update { it.copy(realtimeMode = m) } },
         )
         Text(
             when (s.realtimeMode) {
-                RealtimeMode.AUTO ->
-                    "Les retards se mettent à jour tout seuls quand un écran les affiche, au plus toutes les 2 minutes. " +
-                        "En open data, chaque actualisation pèse environ 1 Mo."
-                RealtimeMode.MANUAL ->
-                    "Rien n'est téléchargé pour le temps réel sans ton appui sur « Actualiser ». " +
-                        "Tu vois le dernier temps réel connu et son heure."
+                RealtimeMode.AUTO -> stringResource(R.string.usage_auto_help)
+                RealtimeMode.MANUAL -> stringResource(R.string.usage_manual_help)
             },
             fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
         )
@@ -368,8 +419,8 @@ private fun RealtimeUsageCard() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Alerte données mobiles", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
-                Text("Une fenêtre te prévient une fois par jour au-delà du seuil", fontSize = 13.sp, color = c.texteSecondaire)
+                Text(stringResource(R.string.usage_alert), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
+                Text(stringResource(R.string.usage_alert_help), fontSize = 13.sp, color = c.texteSecondaire)
             }
             Switch(
                 checked = s.mobileAlert, onCheckedChange = { v -> repo.update { it.copy(mobileAlert = v) } },
@@ -389,13 +440,13 @@ private fun RealtimeUsageCard() {
         OutlinedTextField(
             value = text,
             onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
-            label = { Text("Seuil par jour") },
-            suffix = { Text("Mo") },
+            label = { Text(stringResource(R.string.usage_threshold)) },
+            suffix = { Text(stringResource(R.string.usage_mb)) },
             singleLine = true,
             enabled = s.mobileAlert,
             isError = s.mobileAlert && !valid,
             supportingText = if (s.mobileAlert && !valid) {
-                { Text("Un nombre de 1 à 9999. Le seuil enregistré reste ${s.alertMb} Mo.") }
+                { Text(stringResource(R.string.usage_invalid, "${s.alertMb}")) }
             } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
@@ -406,17 +457,18 @@ private fun RealtimeUsageCard() {
 
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Aujourd'hui", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.usage_today), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte, modifier = Modifier.weight(1f))
             Text(
-                "${DayUsage.formatMb(today.mobileBytes)} / ${s.alertMb} Mo",
+                stringResource(R.string.usage_ratio, ctx.megabytes(today.mobileBytes), "${s.alertMb}"),
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 color = if (today.mobileBytes >= s.alertMb * DayUsage.MB) c.erreur else c.texte,
             )
         }
+        val spoken = stringResource(R.string.usage_ratio_spoken, ctx.megabytes(today.mobileBytes), "${s.alertMb}")
         val ratio = (today.mobileBytes.toFloat() / (s.alertMb * DayUsage.MB)).coerceIn(0f, 1f)
         Box(
             Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.separateur)
-                .semantics { contentDescription = "${DayUsage.formatMb(today.mobileBytes)} sur ${s.alertMb} Mo" },
+                .semantics { contentDescription = spoken },
         ) {
             Box(
                 Modifier.fillMaxWidth(ratio).height(8.dp).clip(RoundedCornerShape(4.dp))
@@ -424,9 +476,7 @@ private fun RealtimeUsageCard() {
             )
         }
         Text(
-            "Téléchargé pour le temps réel sur données mobiles. Le Wi-Fi n'est pas compté. " +
-                "Volume approximatif : sans les en-têtes ni le chiffrement, Android mesure un peu plus. " +
-                "Ce compteur reste sur le téléphone ; il repart de zéro chaque jour.",
+            stringResource(R.string.usage_help),
             fontSize = 12.sp, color = c.texteSecondaire, lineHeight = 17.sp,
         )
     }
@@ -444,17 +494,17 @@ private fun StationSearch(onPick: (StationHit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
-            label = { Text("Ajouter une gare") }, modifier = Modifier.weight(1f),
+            label = { Text(stringResource(R.string.source_add_station)) }, modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(10.dp),
             colors = tchouFieldColors(),
         )
         IconButton(onClick = {
             if (query.isNotBlank()) scope.launch {
                 info = null
-                hits = runCatching { ctx.app.trains.searchStation(query) }.getOrElse { info = "Recherche impossible (réseau ?)"; emptyList() }
-                if (hits.isEmpty() && info == null) info = "Aucune gare trouvée."
+                hits = runCatching { ctx.app.trains.searchStation(query) }.getOrElse { info = ctx.getString(R.string.source_search_failed); emptyList() }
+                if (hits.isEmpty() && info == null) info = ctx.getString(R.string.source_no_station)
             }
-        }) { Icon(Icons.Filled.Search, "Chercher", tint = c.texte) }
+        }) { Icon(Icons.Filled.Search, stringResource(R.string.source_search), tint = c.texte) }
     }
     info?.let { Text(it, fontSize = 13.sp, color = c.texteSecondaire) }
     hits.forEach { h ->

@@ -11,7 +11,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -76,7 +75,7 @@ class TicketRepository(context: Context) {
             Files.move(tmp.toPath(), indexFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: Exception) {
             tmp.delete()
-            throw IOException("Impossible d'enregistrer la liste des billets.", e)
+            throw ProblemException(Problem.TicketsNotSaved, e)
         }
         _tickets.value = list
     }

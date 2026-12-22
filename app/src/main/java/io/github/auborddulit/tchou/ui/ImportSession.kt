@@ -3,9 +3,10 @@ package io.github.auborddulit.tchou.ui
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import io.github.auborddulit.tchou.data.Problem
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TicketRepository
-import io.github.auborddulit.tchou.pdf.ImportException
+import io.github.auborddulit.tchou.data.problem
 import io.github.auborddulit.tchou.pdf.PdfImporter
 import io.github.auborddulit.tchou.pdf.TicketDraft
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +46,8 @@ sealed interface ImportState {
         val current: ImportItem get() = items[index]
         val isLast: Boolean get() = index >= items.lastIndex
     }
-    data class Failed(val message: String) : ImportState
+    /** Aucun billet lu. [total] : nombre de fichiers choisis. */
+    data class Failed(val problem: Problem?, val total: Int) : ImportState
     /** Fin de l'import : billets enregistrés. */
     data class Done(val savedIds: List<String>) : ImportState
 }
@@ -71,7 +73,7 @@ class ImportSession(
         job = scope.launch {
             val items = mutableListOf<ImportItem>()
             val failed = mutableListOf<String>()
-            var lastError: String? = null
+            var lastError: Problem? = null
             uris.forEachIndexed { n, uri ->
                 val name = displayName(uri)
                 _state.value = ImportState.Loading(name, n + 1, uris.size)
@@ -80,19 +82,14 @@ class ImportSession(
                     result.drafts.forEach { items += ImportItem(it, result.pdf, result.displayName) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e   // import annulé : ce n'est pas un fichier illisible
-                } catch (e: ImportException) {
-                    failed += name ?: "PDF ${n + 1}"; lastError = e.message
                 } catch (e: Exception) {
-                    failed += name ?: "PDF ${n + 1}"; lastError = e.message ?: e.javaClass.simpleName
+                    failed += name ?: "PDF ${n + 1}"; lastError = e.problem(Problem.Raw(e.javaClass.simpleName))
                 } catch (e: OutOfMemoryError) {
-                    failed += name ?: "PDF ${n + 1}"; lastError = "Ce PDF est trop grand pour être lu sur ce téléphone."
+                    failed += name ?: "PDF ${n + 1}"; lastError = Problem.PdfTooBig
                 }
             }
             _state.value = if (items.isEmpty()) {
-                ImportState.Failed(
-                    if (uris.size == 1) lastError ?: "Import impossible."
-                    else "Aucun des ${uris.size} fichiers n'a pu être lu.\n${lastError.orEmpty()}"
-                )
+                ImportState.Failed(lastError, uris.size)
             } else {
                 ImportState.Ready(items, items.map { TicketForm.from(it.draft.parsed) }, failedFiles = failed)
             }

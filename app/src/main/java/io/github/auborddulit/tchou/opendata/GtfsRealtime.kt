@@ -1,5 +1,7 @@
 package io.github.auborddulit.tchou.opendata
 
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.ProblemException
 import io.github.auborddulit.tchou.net.Download
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +36,7 @@ object GtfsRealtime {
         conn.readTimeout = 30_000
         Download.acceptGzip(conn)
         try {
-            if (conn.responseCode !in 200..299) throw IOException("Le flux temps réel a répondu ${conn.responseCode}.")
+            if (conn.responseCode !in 200..299) throw ProblemException(Problem.RealtimeServer(conn.responseCode))
             val bytes = Download.body(conn.inputStream, conn.contentEncoding, onBytes)
             parse(bytes)
         } finally {

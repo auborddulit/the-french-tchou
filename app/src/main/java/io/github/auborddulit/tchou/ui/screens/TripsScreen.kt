@@ -44,6 +44,7 @@ import java.time.LocalDateTime
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import android.content.Context
 import android.widget.Toast
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
@@ -61,9 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.data.groupByTrain
-import io.github.auborddulit.tchou.data.travellerLabel
 import io.github.auborddulit.tchou.app
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.data.LiveTrip
 import io.github.auborddulit.tchou.data.RealtimeStatus
@@ -80,30 +81,31 @@ import io.github.auborddulit.kit.Selecteur
 import io.github.auborddulit.tchou.ui.CarteTouchable
 import io.github.auborddulit.tchou.ui.Contour
 import io.github.auborddulit.tchou.ui.PastilleIcone
+import io.github.auborddulit.tchou.ui.dateFormat
+import io.github.auborddulit.tchou.ui.seatDetails
+import io.github.auborddulit.tchou.ui.text
+import io.github.auborddulit.tchou.ui.textLocale
+import io.github.auborddulit.tchou.ui.travellerLabel
 import java.time.Duration
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private sealed interface TripRow {
-    data class Day(val title: String, val subtitle: String) : TripRow
+    /** Titre d'une journée ; null : billets sans date. */
+    data class Day(val date: LocalDate?) : TripRow
     data class Connection(val station: String, val wait: Duration) : TripRow
     /** Un train : un billet, ou ceux de plusieurs passagers qui voyagent ensemble. */
     data class Item(val tickets: List<Ticket>, val highlight: TripHighlight? = null, val live: LiveTrip? = null) : TripRow
 }
 
-private val FR = Locale.FRENCH
-private val DAY_FMT = DateTimeFormatter.ofPattern("EEEE d MMMM", FR)
-private val DAY_FMT_YEAR = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", FR)
-
-fun dayLabel(d: LocalDate?, today: LocalDate = LocalDate.now(Ticket.ZONE)): Pair<String, String> {
-    if (d == null) return "Date inconnue" to ""
-    val full = d.format(if (d.year == today.year) DAY_FMT else DAY_FMT_YEAR)
+/** Titre d'une journée et sa date : « Aujourd'hui » et « jeudi 17 décembre », ou « Samedi 19 décembre » seul. */
+private fun Context.dayLabel(d: LocalDate?, today: LocalDate): Pair<String, String> {
+    if (d == null) return getString(R.string.trips_no_date) to ""
+    val full = d.format(dateFormat(if (d.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy"))
     return when (d) {
-        today -> "Aujourd'hui" to full
-        today.plusDays(1) -> "Demain" to full
-        today.minusDays(1) -> "Hier" to full
-        else -> full.replaceFirstChar { it.titlecase(FR) } to ""
+        today -> getString(R.string.trips_today) to full
+        today.plusDays(1) -> getString(R.string.trips_tomorrow) to full
+        today.minusDays(1) -> getString(R.string.trips_yesterday) to full
+        else -> full.replaceFirstChar { it.titlecase(textLocale) } to ""
     }
 }
 
@@ -121,8 +123,7 @@ private fun buildRows(list: List<Ticket>, past: Boolean, now: LocalDateTime, liv
     val featured = if (past) null else TripHighlight.featured(groupByTrain(sorted), now) { lives[it.id] }?.let { (i, h) -> groupByTrain(sorted)[i][0].id to h }
     val rows = mutableListOf<TripRow>()
     sorted.groupBy { it.localDate }.forEach { (day, tickets) ->
-        val (t, s) = dayLabel(day)
-        rows += TripRow.Day(t, s)
+        rows += TripRow.Day(day)
         groupByTrain(tickets.sortedWith(compareBy({ it.departure }, { it.createdAt }))).forEach { group ->
             group.firstNotNullOfOrNull { waits[it.id] }?.let { rows += TripRow.Connection(group[0].from, it) }
             rows += TripRow.Item(group, featured?.takeIf { it.first == group[0].id }?.second, lives[group[0].id])
@@ -219,7 +220,7 @@ fun TripsScreen(
             }
 
             Selecteur(
-                options = listOf(false to "À venir · ${upcomingTrains}", true to "Passés"),
+                options = listOf(false to stringResource(R.string.trips_upcoming, "$upcomingTrains"), true to stringResource(R.string.trips_past)),
                 choisi = showPast, onChoix = { showPast = it },
             )
 
@@ -237,7 +238,7 @@ fun TripsScreen(
                         refreshing = true
                         scope.launch {
                             val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
-                            if (!ok) Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                            if (!ok) Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
                             refreshing = false
                         }
                     },
@@ -252,7 +253,7 @@ fun TripsScreen(
             ) {
                 if (rows.isEmpty()) item {
                     Text(
-                        if (showPast) "Aucun voyage passé." else "Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton ci-dessous ou en le partageant vers Tchou.",
+                        stringResource(if (showPast) R.string.trips_none_past else R.string.trips_none_upcoming),
                         color = c.texteSecondaire, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
                         modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
                     )
@@ -263,8 +264,9 @@ fun TripsScreen(
                             Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.Bottom,
                         ) {
-                            Text(row.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.texte, modifier = Modifier.weight(1f))
-                            if (row.subtitle.isNotEmpty()) Text(row.subtitle, fontSize = 14.sp, color = c.texteSecondaire)
+                            val (title, subtitle) = ctx.dayLabel(row.date, now.toLocalDate())
+                            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.texte, modifier = Modifier.weight(1f))
+                            if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 14.sp, color = c.texteSecondaire)
                         }
                         is TripRow.Connection -> Row(
                             Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
@@ -273,7 +275,7 @@ fun TripsScreen(
                         ) {
                             Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.texteSecondaire)
                             Text(
-                                "Correspondance à ${row.station} · ${row.wait.pretty()}",
+                                stringResource(R.string.connection_at, row.station, row.wait.pretty()),
                                 fontSize = 13.sp, color = c.texteSecondaire,
                             )
                         }
@@ -282,9 +284,9 @@ fun TripsScreen(
                 }
             }
 
-            BoutonPrincipal("Importer des billets PDF", onClick = { picker.launch(arrayOf("application/pdf")) }, icone = Icons.Filled.Add)
+            BoutonPrincipal(stringResource(R.string.trips_import), onClick = { picker.launch(arrayOf("application/pdf")) }, icone = Icons.Filled.Add)
             Text(
-                "Un ou plusieurs PDF à la fois. Tu peux aussi les partager depuis ton appli mail vers Tchou.",
+                stringResource(R.string.trips_import_help),
                 fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
             )
@@ -295,13 +297,10 @@ fun TripsScreen(
 /** Carte d'un train. [travellers] : le billet, ou ceux des passagers qui voyagent ensemble. */
 @Composable
 fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: LiveTrip? = null, onClick: () -> Unit) {
+    val ctx = LocalContext.current
     val c = Kit.couleurs
     val t = travellers[0]
-    fun details(x: Ticket) = buildList {
-        if (x.coach.isNotBlank()) add("Voiture ${x.coach}")
-        if (x.seat.isNotBlank()) add("Place ${x.seat}")
-        if (x.coach.isBlank() && x.seat.isBlank() && x.travelClass.isNotBlank()) add("Classe ${x.travelClass}")
-    }.joinToString(" · ")
+    fun details(x: Ticket) = ctx.seatDetails(x).joinToString(" · ")
     // L'étiquette fait partie de la carte : le lecteur d'écran la lit avec elle.
     val cancelled = live?.cancelled == true
     val delayed = live?.status is RealtimeStatus.Delayed
@@ -318,12 +317,12 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
             Spacer(Modifier.weight(1f))
             if (cancelled) {
                 Text(
-                    if (live?.status is RealtimeStatus.StopDeleted) "Arrêt supprimé" else "Supprimé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.fond,
+                    stringResource(if (live?.status is RealtimeStatus.StopDeleted) R.string.trip_stop_cancelled else R.string.trip_cancelled), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.fond,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(c.erreur).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else if (highlight != null) {
                 Text(
-                    highlight.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surAccent,
+                    ctx.text(highlight), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.surAccent,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             } else t.duration?.let { Text(it.pretty(), fontSize = 13.sp, color = c.texteSecondaire) }
@@ -335,19 +334,19 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
             val depReal = if (shifted && live!!.departure != t.departure) live.departure.toLocalTime() else null
             val arrReal = if (shifted && live!!.arrival != t.arrival) live.arrival.toLocalTime() else null
             StopLine(
-                depPlanned, t.from.ifBlank { "Départ" }, filled = false,
+                depPlanned, t.from.ifBlank { stringResource(R.string.departure) }, filled = false,
                 real = depReal?.let { Ticket.formatTime(it) }, struck = cancelled,
                 note = when {
                     cancelled -> null
                     // « +N min » seulement quand le départ est en retard ; sinon une perturbation, jamais « À l'heure ».
-                    delayed -> "+${(live!!.status as RealtimeStatus.Delayed).minutes} min" to c.erreur
-                    disrupted -> "Perturbation" to c.erreur
-                    live != null && live.onTime -> "À l'heure" to c.texteAccentDoux
+                    delayed -> stringResource(R.string.delay_minutes, "${(live!!.status as RealtimeStatus.Delayed).minutes}") to c.erreur
+                    disrupted -> stringResource(R.string.trip_disrupted) to c.erreur
+                    live != null && live.onTime -> stringResource(R.string.on_time) to c.texteAccentDoux
                     else -> null
                 },
             )
             StopLine(
-                arrPlanned, t.to.ifBlank { "Arrivée" }, filled = true,
+                arrPlanned, t.to.ifBlank { stringResource(R.string.arrival) }, filled = true,
                 real = arrReal?.let { Ticket.formatTime(it) }, struck = cancelled,
             )
         }
@@ -358,7 +357,7 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
                 travellers.forEachIndexed { i, x ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            travellerLabel(x, i), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
+                            ctx.travellerLabel(x, i), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
                         Text(details(x), fontSize = 13.sp, color = c.texteSecondaire, maxLines = 1)
@@ -372,7 +371,7 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (line.isNotEmpty()) Text(line, fontSize = 13.sp, color = c.texteSecondaire)
                     if (t.reference.isNotBlank()) Row {
-                        Text("Réf. ", fontSize = 13.sp, color = c.texteSecondaire)
+                        Text(stringResource(R.string.trip_ref), fontSize = 13.sp, color = c.texteSecondaire)
                         Text(t.reference, fontSize = 13.sp, color = c.texte, fontWeight = FontWeight.SemiBold)
                     }
                 }
