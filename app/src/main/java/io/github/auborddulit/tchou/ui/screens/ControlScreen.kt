@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.kit.KitTheme
+import io.github.auborddulit.kit.ModeTheme
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.travellerLabel
@@ -62,9 +64,6 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val INK = Color(0xFF111111)
-private val GREY = Color(0xFF4A5357)
-private val TILE = Color(0xFFF1F3F2)
 private val SHORT_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -113,26 +112,31 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (settings.maxBrightness) {
-                Icon(Icons.Outlined.LightMode, null, Modifier.size(16.dp), tint = Color(0xFF0B5750))
-                Spacer(Modifier.size(6.dp))
-                Text("Luminosité max", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0B5750))
+    // Toujours en thème clair, quel que soit le thème choisi : le code se lit en noir sur blanc.
+    // Couleurs du kit en clair, avec la couleur d'accent choisie.
+    KitTheme(mode = ModeTheme.CLAIR, accent = settings.accent) {
+        val c = Kit.couleurs
+        Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (settings.maxBrightness) {
+                    Icon(Icons.Outlined.LightMode, null, Modifier.size(16.dp), tint = c.accent)
+                    Spacer(Modifier.size(6.dp))
+                    Text("Luminosité max", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.accent)
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onClose, modifier = Modifier.size(44.dp).clip(CircleShape).background(c.carte)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Fermer", tint = c.texte)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose, modifier = Modifier.size(44.dp).clip(CircleShape).background(TILE)) {
-                Icon(Icons.Filled.Close, contentDescription = "Fermer", tint = INK)
-            }
-        }
 
-        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { travellers.getOrNull(it)?.id ?: it }) { page ->
-            val t = travellers.getOrNull(page) ?: return@HorizontalPager
-            val count = travellers.size
-            ControlPage(
-                t = t, index = page, count = count, keepScreenOn = settings.keepScreenOn,
-                onStep = { step -> scope.launch { pager.animateScrollToPage((page + step + count) % count) } },
-            )
+            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { travellers.getOrNull(it)?.id ?: it }) { page ->
+                val t = travellers.getOrNull(page) ?: return@HorizontalPager
+                val count = travellers.size
+                ControlPage(
+                    t = t, index = page, count = count, keepScreenOn = settings.keepScreenOn,
+                    onStep = { step -> scope.launch { pager.animateScrollToPage((page + step + count) % count) } },
+                )
+            }
         }
     }
 }
@@ -141,6 +145,7 @@ fun ControlScreen(id: String, onClose: () -> Unit) {
 @Composable
 private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean, onStep: (Int) -> Unit) {
     val repo = LocalContext.current.app.tickets
+    val c = Kit.couleurs
     val code = remember(t.id, t.barcodeImage) {
         repo.barcodeFile(t)?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
     }
@@ -156,10 +161,10 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
         ) {
             Text(
                 listOfNotNull(t.title, t.localDate?.format(SHORT_DATE)).joinToString(" · "),
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GREY,
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire,
             )
-            Text("${t.from} → ${t.to}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = INK, textAlign = TextAlign.Center, lineHeight = 29.sp)
-            Text("${Ticket.formatTime(t.depTime)} – ${Ticket.formatTime(t.arrTime)}", fontSize = 16.sp, color = GREY)
+            Text("${t.from} → ${t.to}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.texte, textAlign = TextAlign.Center, lineHeight = 29.sp)
+            Text("${Ticket.formatTime(t.depTime)} – ${Ticket.formatTime(t.arrTime)}", fontSize = 16.sp, color = c.texteSecondaire)
         }
 
         Box(Modifier.fillMaxWidth().widthIn(max = 360.dp).aspectRatio(1f), contentAlignment = Alignment.Center) {
@@ -170,27 +175,27 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
                 )
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Outlined.QrCode2, null, Modifier.size(64.dp), tint = GREY)
-                    Text("Aucun code n'a été trouvé dans ce PDF.\nOuvre le PDF d'origine depuis le billet.", color = GREY, textAlign = TextAlign.Center)
+                    Icon(Icons.Outlined.QrCode2, null, Modifier.size(64.dp), tint = c.texteSecondaire)
+                    Text("Aucun code n'a été trouvé dans ce PDF.\nOuvre le PDF d'origine depuis le billet.", color = c.texteSecondaire, textAlign = TextAlign.Center)
                 }
             }
         }
 
         if (count > 1) {
-            TravellerSwitch(onPrevious = { onStep(-1) }, onNext = { onStep(1) }, buttonColor = TILE, iconColor = INK) {
+            TravellerSwitch(onPrevious = { onStep(-1) }, onNext = { onStep(1) }) {
                 Text(
-                    travellerLabel(t, index).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK,
+                    travellerLabel(t, index).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte,
                     letterSpacing = 0.5.sp, textAlign = TextAlign.Center,
                 )
                 Text(
                     listOfNotNull("Billet ${index + 1} sur $count", t.reference.takeIf { it.isNotBlank() }?.let { "Réf. $it" }).joinToString(" · "),
-                    fontSize = 14.sp, color = GREY, textAlign = TextAlign.Center,
+                    fontSize = 14.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
                 )
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (t.passenger.isNotBlank()) Text(t.passenger.uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
-                if (t.reference.isNotBlank()) Text("Réf. ${t.reference}", fontSize = 15.sp, color = GREY)
+                if (t.passenger.isNotBlank()) Text(t.passenger.uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
+                if (t.reference.isNotBlank()) Text("Réf. ${t.reference}", fontSize = 15.sp, color = c.texteSecondaire)
             }
         }
 
@@ -202,18 +207,18 @@ private fun ControlPage(t: Ticket, index: Int, count: Int, keepScreenOn: Boolean
         if (tiles.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             tiles.forEach { (label, value) ->
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(TILE).padding(12.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.carte).padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(label, fontSize = 12.sp, color = GREY)
-                    Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = INK, textAlign = TextAlign.Center)
+                    Text(label, fontSize = 12.sp, color = c.texteSecondaire)
+                    Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.texte, textAlign = TextAlign.Center)
                 }
             }
         }
 
         if (keepScreenOn) Text(
             "L'écran reste allumé tant que le code est affiché",
-            fontSize = 13.sp, color = GREY, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 20.dp),
+            fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 20.dp),
         )
     }
 }

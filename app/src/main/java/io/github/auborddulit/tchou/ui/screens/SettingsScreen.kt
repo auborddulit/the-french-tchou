@@ -2,7 +2,6 @@ package io.github.auborddulit.tchou.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
@@ -17,7 +16,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import io.github.auborddulit.tchou.data.FavoriteStation
@@ -48,11 +46,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,46 +59,46 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.auborddulit.tchou.BuildConfig
 import io.github.auborddulit.tchou.app
-import io.github.auborddulit.tchou.data.Accent
-import io.github.auborddulit.tchou.data.ThemeMode
-import io.github.auborddulit.tchou.ui.SectionLabel
-import io.github.auborddulit.tchou.ui.Segmented
-import io.github.auborddulit.tchou.ui.TCard
-import io.github.auborddulit.tchou.ui.TopBar
 import io.github.auborddulit.tchou.ui.tchouFieldColors
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
-import io.github.auborddulit.tchou.ui.theme.accentSwatch
+import io.github.auborddulit.kit.Carte
+import io.github.auborddulit.kit.EnTeteSecondaire
+import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.kit.LigneInterrupteur
+import io.github.auborddulit.kit.LigneReglage
+import io.github.auborddulit.kit.PiedDeVersion
+import io.github.auborddulit.kit.SectionApparence
+import io.github.auborddulit.kit.Selecteur
+import io.github.auborddulit.kit.Separateur
+import io.github.auborddulit.kit.TitreSection
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -127,110 +125,44 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
-        TopBar("Réglages", onBack = onBack, backLabel = "Retour à mes voyages")
-
-        SectionLabel("Apparence")
-        TCard(padding = 14.dp) {
-            Text("Thème", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Segmented(
-                options = ThemeMode.entries.map { it to it.label },
-                selected = s.theme, onSelect = { m -> repo.update { it.copy(theme = m) } }, onCard = false,
-            )
-            Text("« Système » suit le mode clair ou sombre du téléphone.", fontSize = 12.sp, color = c.muted)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            Text("Couleur d'accent", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-            Accent.entries.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    row.forEach { a -> Swatch(a, selected = a == s.accent) { repo.update { it.copy(accent = a) } } }
-                }
+        EnTeteSecondaire("Réglages", onRetour = onBack)
+        // Ordre du kit : les réglages propres à Tchou, puis Apparence, Mes données et L'appli.
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            TitreSection("Au contrôle")
+            Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
+                LigneInterrupteur("Luminosité au maximum", s.maxBrightness, { v -> repo.update { it.copy(maxBrightness = v) } })
+                Separateur()
+                LigneInterrupteur("Garder l'écran allumé", s.keepScreenOn, { v -> repo.update { it.copy(keepScreenOn = v) } })
             }
-            val hint = if (s.accent == Accent.SYSTEM) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "couleur du thème Android" else "sarcelle (pas de couleur système sur ce téléphone)"
-            } else "palette Tchou"
-            Text("${s.accent.label} · $hint", fontSize = 12.sp, color = c.muted)
+
+            TitreSection("Horaires et temps réel")
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SncfSection()
+                RealtimeUsageCard()
+            }
+
+            SectionApparence(
+                mode = s.theme, onMode = { m -> repo.update { it.copy(theme = m) } },
+                accent = s.accent, onAccent = { a -> repo.update { it.copy(accent = a) } },
+            )
+
+            TitreSection("Mes données")
+            Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
+                LigneReglage("Exporter une sauvegarde", onClick = { exporter.launch("tchou-sauvegarde-${LocalDate.now()}.zip") })
+                Separateur()
+                LigneReglage("Restaurer une sauvegarde", onClick = { restorer.launch(arrayOf("application/zip", "application/octet-stream")) })
+            }
+
+            TitreSection("L'appli")
+            Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
+                LigneReglage("À propos", onClick = onAbout)
+            }
+
+            PiedDeVersion("The French Tchou ${BuildConfig.VERSION_NAME}")
         }
-
-        SectionLabel("Au contrôle")
-        TCard(padding = 0.dp) {
-            ToggleRow("Luminosité au maximum", s.maxBrightness) { v -> repo.update { it.copy(maxBrightness = v) } }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            ToggleRow("Garder l'écran allumé", s.keepScreenOn) { v -> repo.update { it.copy(keepScreenOn = v) } }
-        }
-
-        SectionLabel("Horaires et temps réel")
-        SncfSection()
-        RealtimeUsageCard()
-
-        SectionLabel("Mes données")
-        TCard(padding = 0.dp) {
-            LinkRow("Exporter une sauvegarde") { exporter.launch("tchou-sauvegarde-${LocalDate.now()}.zip") }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            LinkRow("Restaurer une sauvegarde") { restorer.launch(arrayOf("application/zip", "application/octet-stream")) }
-        }
-
-        SectionLabel("L'appli")
-        TCard(padding = 0.dp) {
-            LinkRow("À propos", onAbout)
-        }
-
-        Text(
-            "The French Tchou ${BuildConfig.VERSION_NAME}",
-            fontSize = 12.sp, color = c.muted, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
-        )
-    }
-}
-
-@Composable
-private fun Swatch(a: Accent, selected: Boolean, onClick: () -> Unit) {
-    val c = LocalTchou.current
-    val color = accentSwatch(a, c.dark)
-    Box(
-        Modifier.size(48.dp).clip(CircleShape)
-            .semantics { contentDescription = a.label; this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(36.dp).clip(CircleShape)
-                .border(2.dp, if (selected) c.text else Color.Transparent, CircleShape).padding(4.dp)
-                .clip(CircleShape).background(color),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (a == Accent.SYSTEM) Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (c.dark) Color(0xFF06201D) else Color.White)
-        }
-    }
-}
-
-@Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val c = LocalTchou.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Switch) { onChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
-        )
-    }
-}
-
-@Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
-    val c = LocalTchou.current
-    Row(
-        Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
     }
 }
 
@@ -240,19 +172,19 @@ private const val KEY_URL = "https://numerique.sncf.com/startup/api/token-develo
 @Composable
 private fun SncfSection() {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val od by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
 
-    TCard(padding = 14.dp) {
+    Carte {
         Text(
             "Arrêts de tes trains, retards en temps réel et tableaux des gares. Choisis d'où viennent ces informations.",
-            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+            fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
         )
-        Segmented(
+        Selecteur(
             options = DataSource.entries.map { it to it.label },
-            selected = s.source, onSelect = { v -> repo.update { it.copy(source = v) } },
+            choisi = s.source, onChoix = { v -> repo.update { it.copy(source = v) } },
         )
         when (s.source) {
             DataSource.OPEN_DATA -> OpenDataFields(od, s.autoUpdate)
@@ -260,17 +192,17 @@ private fun SncfSection() {
         }
 
         if (ctx.app.trains.available(s, od)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
+            Text("Gares favorites", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
             if (s.favorites.isEmpty()) Text(
                 "Aucune pour l'instant. Ajoute-en ici, ou avec l'étoile d'un tableau de gare.",
-                fontSize = 13.sp, color = c.muted,
+                fontSize = 13.sp, color = c.texteSecondaire,
             )
             s.favorites.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Star, null, Modifier.size(18.dp), tint = c.accent)
-                    Text(f.name, fontSize = 15.sp, color = c.text, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.muted) }
+                    Text(f.name, fontSize = 15.sp, color = c.texte, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    IconButton(onClick = { repo.toggleFavorite(f) }) { Icon(Icons.Filled.Close, "Retirer ${f.name}", tint = c.texteSecondaire) }
                 }
             }
             StationSearch { hit -> if (!s.isFavorite(hit.id)) repo.toggleFavorite(FavoriteStation(hit.id, hit.name)) }
@@ -283,13 +215,13 @@ private val DMY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", 
 @Composable
 private fun OpenDataFields(od: OpenDataStatus, autoUpdate: Boolean) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.settings
     Text(
         "Sans clé ni compte. Les horaires SNCF (TGV, Intercités, TER) sont téléchargés une fois (environ 6 Mo), " +
             "puis tout fonctionne hors ligne. Seuls les retards demandent le réseau (environ 1 Mo à chaque actualisation). " +
             "Les voies ne sont pas disponibles.",
-        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+        fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
     )
     val line = when {
         od.running -> od.progress ?: "Mise à jour…"
@@ -302,28 +234,28 @@ private fun OpenDataFields(od: OpenDataStatus, autoUpdate: Boolean) {
         else -> "Horaires pas encore téléchargés."
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (od.ready && !od.running) c.accent else c.muted))
-        Text(line, fontSize = 13.sp, color = c.text, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (od.ready && !od.running) c.accent else c.texteSecondaire))
+        Text(line, fontSize = 13.sp, color = c.texte, lineHeight = 18.sp, modifier = Modifier.weight(1f))
     }
-    od.error?.let { Text(it, fontSize = 13.sp, color = c.text) }
+    od.error?.let { Text(it, fontSize = 13.sp, color = c.texte) }
     OutlinedButton(
         onClick = { ctx.app.trains.updateOpenData() },
         enabled = !od.running,
         modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, c.border),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+        border = BorderStroke(1.dp, c.separateur),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.texte),
     ) { Text(if (od.running) "Mise à jour…" else if (od.ready) "Mettre à jour maintenant" else "Télécharger les horaires") }
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Switch) { repo.update { it.copy(autoUpdate = !autoUpdate) } },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Mise à jour automatique", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-            Text("Chaque semaine, seulement en Wi-Fi", fontSize = 13.sp, color = c.muted)
+            Text("Mise à jour automatique", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
+            Text("Chaque semaine, seulement en Wi-Fi", fontSize = 13.sp, color = c.texteSecondaire)
         }
         Switch(
             checked = autoUpdate, onCheckedChange = { v -> repo.update { it.copy(autoUpdate = v) } },
-            colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
+            colors = kitSwitchColors(),
         )
     }
 }
@@ -331,7 +263,7 @@ private fun OpenDataFields(od: OpenDataStatus, autoUpdate: Boolean) {
 @Composable
 private fun ApiKeyFields() {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -343,7 +275,7 @@ private fun ApiKeyFields() {
     Text(
         "Avec une clé personnelle (gratuite, sur demande à la SNCF) : mêmes informations, plus les voies quand la SNCF les publie. " +
             "Chaque écran fait des demandes en ligne.",
-        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+        fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
     )
         OutlinedTextField(
             value = key, onValueChange = { key = it.trim() },
@@ -353,7 +285,7 @@ private fun ApiKeyFields() {
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(onClick = { show = !show }) {
-                    Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (show) "Masquer la clé" else "Afficher la clé", tint = c.muted)
+                    Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (show) "Masquer la clé" else "Afficher la clé", tint = c.texteSecondaire)
                 }
             },
             colors = tchouFieldColors(),
@@ -389,34 +321,34 @@ private fun ApiKeyFields() {
                 },
                 enabled = !testing,
                 modifier = Modifier.weight(1f),
-                border = BorderStroke(1.dp, c.border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+                border = BorderStroke(1.dp, c.separateur),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.texte),
             ) { Text(if (testing) "Vérification…" else "Enregistrer") }
             TextButton(
                 onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_URL))) }
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text("Obtenir une clé", color = c.accentText, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Obtenir une clé", color = c.texteAccentDoux, fontWeight = FontWeight.SemiBold) }
         }
-        status?.let { Text(it, fontSize = 13.sp, color = c.text) }
+        status?.let { Text(it, fontSize = 13.sp, color = c.texte) }
 }
 
 /** Actualisation du temps réel (automatique ou manuelle), alerte données mobiles et volume du jour. */
 @Composable
 private fun RealtimeUsageCard() {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.settings
     val s by repo.settings.collectAsStateWithLifecycle()
     val counted by ctx.app.trains.usage.usage.collectAsStateWithLifecycle()
     val today = remember(counted) { ctx.app.trains.usage.current() }
 
-    TCard(padding = 14.dp) {
-        Text("Actualisation du temps réel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-        Segmented(
+    Carte {
+        Text("Actualisation du temps réel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+        Selecteur(
             options = RealtimeMode.entries.map { it to it.label },
-            selected = s.realtimeMode, onSelect = { m -> repo.update { it.copy(realtimeMode = m) } },
+            choisi = s.realtimeMode, onChoix = { m -> repo.update { it.copy(realtimeMode = m) } },
         )
         Text(
             when (s.realtimeMode) {
@@ -427,21 +359,21 @@ private fun RealtimeUsageCard() {
                     "Rien n'est téléchargé pour le temps réel sans ton appui sur « Actualiser ». " +
                         "Tu vois le dernier temps réel connu et son heure."
             },
-            fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+            fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
         )
 
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Switch) { repo.update { it.copy(mobileAlert = !s.mobileAlert) } },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Alerte données mobiles", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-                Text("Une fenêtre te prévient une fois par jour au-delà du seuil", fontSize = 13.sp, color = c.muted)
+                Text("Alerte données mobiles", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
+                Text("Une fenêtre te prévient une fois par jour au-delà du seuil", fontSize = 13.sp, color = c.texteSecondaire)
             }
             Switch(
                 checked = s.mobileAlert, onCheckedChange = { v -> repo.update { it.copy(mobileAlert = v) } },
-                colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent),
+                colors = kitSwitchColors(),
             )
         }
         // Saisie libre : enregistrée seulement à la fin de la saisie (touche « Terminé », perte du focus,
@@ -472,30 +404,30 @@ private fun RealtimeUsageCard() {
             colors = tchouFieldColors(),
         )
 
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Aujourd'hui", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+            Text("Aujourd'hui", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte, modifier = Modifier.weight(1f))
             Text(
                 "${DayUsage.formatMb(today.mobileBytes)} / ${s.alertMb} Mo",
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                color = if (today.mobileBytes >= s.alertMb * DayUsage.MB) c.late else c.text,
+                color = if (today.mobileBytes >= s.alertMb * DayUsage.MB) c.erreur else c.texte,
             )
         }
         val ratio = (today.mobileBytes.toFloat() / (s.alertMb * DayUsage.MB)).coerceIn(0f, 1f)
         Box(
-            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.border)
+            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.separateur)
                 .semantics { contentDescription = "${DayUsage.formatMb(today.mobileBytes)} sur ${s.alertMb} Mo" },
         ) {
             Box(
                 Modifier.fillMaxWidth(ratio).height(8.dp).clip(RoundedCornerShape(4.dp))
-                    .background(if (ratio >= 1f) c.late else c.accent),
+                    .background(if (ratio >= 1f) c.erreur else c.accent),
             )
         }
         Text(
             "Téléchargé pour le temps réel sur données mobiles. Le Wi-Fi n'est pas compté. " +
                 "Volume approximatif : sans les en-têtes ni le chiffrement, Android mesure un peu plus. " +
                 "Ce compteur reste sur le téléphone ; il repart de zéro chaque jour.",
-            fontSize = 12.sp, color = c.muted, lineHeight = 17.sp,
+            fontSize = 12.sp, color = c.texteSecondaire, lineHeight = 17.sp,
         )
     }
 }
@@ -503,7 +435,7 @@ private fun RealtimeUsageCard() {
 @Composable
 private fun StationSearch(onPick: (StationHit) -> Unit) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<StationHit>>(emptyList()) }
@@ -522,14 +454,24 @@ private fun StationSearch(onPick: (StationHit) -> Unit) {
                 hits = runCatching { ctx.app.trains.searchStation(query) }.getOrElse { info = "Recherche impossible (réseau ?)"; emptyList() }
                 if (hits.isEmpty() && info == null) info = "Aucune gare trouvée."
             }
-        }) { Icon(Icons.Filled.Search, "Chercher", tint = c.text) }
+        }) { Icon(Icons.Filled.Search, "Chercher", tint = c.texte) }
     }
-    info?.let { Text(it, fontSize = 13.sp, color = c.muted) }
+    info?.let { Text(it, fontSize = 13.sp, color = c.texteSecondaire) }
     hits.forEach { h ->
         Text(
-            h.name, fontSize = 15.sp, color = c.accentText, fontWeight = FontWeight.SemiBold,
+            h.name, fontSize = 15.sp, color = c.texteAccentDoux, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(h); hits = emptyList(); query = "" }
                 .padding(vertical = 10.dp),
         )
     }
+}
+
+/** Couleurs des interrupteurs placés dans une carte : celles de `LigneInterrupteur` du kit. */
+@Composable
+private fun kitSwitchColors(): SwitchColors {
+    val c = Kit.couleurs
+    return SwitchDefaults.colors(
+        checkedTrackColor = c.accent, checkedThumbColor = c.surAccent,
+        uncheckedTrackColor = c.fond, uncheckedThumbColor = c.texteAttenue, uncheckedBorderColor = c.texteAttenue,
+    )
 }

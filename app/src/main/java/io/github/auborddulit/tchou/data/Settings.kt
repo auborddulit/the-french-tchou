@@ -1,6 +1,8 @@
 package io.github.auborddulit.tchou.data
 
 import android.content.Context
+import io.github.auborddulit.kit.Accent
+import io.github.auborddulit.kit.ModeTheme
 import io.github.auborddulit.tchou.net.RtFetch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,11 +11,52 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-enum class ThemeMode(val label: String) { SYSTEM("Système"), LIGHT("Clair"), DARK("Sombre") }
+/**
+ * Le thème et l'accent étaient enregistrés sous les noms de Tchou jusqu'à la 0.9.3 (« SYSTEM », « LIGHT »,
+ * « VIOLET »…). Depuis la 0.10.0, ce sont les clés du kit graphisme (« systeme », « clair », « prune »…).
+ * Conversion faite une fois, au premier lancement ; une valeur déjà convertie ne change pas.
+ */
+object AnciensChoix {
+    const val CLE_THEME = "theme"
+    const val CLE_ACCENT = "accent"
 
-enum class Accent(val label: String) {
-    SYSTEM("Système"), BLEU("Bleu"), VIOLET("Violet"), FRAMBOISE("Framboise"),
-    CUIVRE("Cuivre"), VERT("Vert"), ARDOISE("Ardoise"), SARCELLE("Sarcelle")
+    private val THEMES = mapOf("SYSTEM" to ModeTheme.SYSTEME, "LIGHT" to ModeTheme.CLAIR, "DARK" to ModeTheme.SOMBRE)
+
+    private val ACCENTS = mapOf(
+        "SYSTEM" to Accent.SYSTEME,
+        "SARCELLE" to Accent.SARCELLE,
+        "BLEU" to Accent.BLEU,
+        // Violet s'appelle Prune dans le kit (même couleur).
+        "VIOLET" to Accent.PRUNE,
+        // « ORANGE » est devenu « AMBRE » en 0.3.4, puis « CUIVRE » en 0.5.0.
+        "CUIVRE" to Accent.CUIVRE, "AMBRE" to Accent.CUIVRE, "ORANGE" to Accent.CUIVRE,
+        "VERT" to Accent.VERT,
+        // Framboise et Ardoise ne sont pas dans le kit : retour à Système (décision du ticket 47).
+        "FRAMBOISE" to Accent.SYSTEME, "ARDOISE" to Accent.SYSTEME,
+    )
+
+    /** Valeur enregistrée → clé du kit. Absente : null (rien à écrire). Inconnue : Système. */
+    fun theme(valeur: String?): String? = when {
+        valeur == null -> null
+        ModeTheme.entries.any { it.cle == valeur } -> valeur
+        else -> (THEMES[valeur] ?: ModeTheme.SYSTEME).cle
+    }
+
+    /** Valeur enregistrée → clé du kit. Absente : null (rien à écrire). Inconnue ou disparue : Système. */
+    fun accent(valeur: String?): String? = when {
+        valeur == null -> null
+        Accent.entries.any { it.cle == valeur } -> valeur
+        else -> (ACCENTS[valeur] ?: Accent.SYSTEME).cle
+    }
+
+    /**
+     * Ce qu'il faut réécrire dans les préférences : seulement le thème et l'accent, et seulement s'ils changent.
+     * Aucun autre réglage n'est touché.
+     */
+    fun aReecrire(theme: String?, accent: String?): Map<String, String> = buildMap {
+        theme(theme)?.takeIf { it != theme }?.let { put(CLE_THEME, it) }
+        accent(accent)?.takeIf { it != accent }?.let { put(CLE_ACCENT, it) }
+    }
 }
 
 /** D'où viennent les arrêts, le temps réel et les tableaux des gares. */
@@ -27,8 +70,8 @@ enum class RealtimeMode(val label: String) { AUTO("Automatique"), MANUAL("Manuel
 data class FavoriteStation(val id: String, val name: String)
 
 data class Settings(
-    val theme: ThemeMode = ThemeMode.SYSTEM,
-    val accent: Accent = Accent.SYSTEM,
+    val theme: ModeTheme = ModeTheme.SYSTEME,
+    val accent: Accent = Accent.SYSTEME,
     val maxBrightness: Boolean = true,
     val keepScreenOn: Boolean = true,
     /** Open data (sans clé, horaires gardés sur le téléphone) ou API SNCF (clé personnelle). */
@@ -70,15 +113,24 @@ class SettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences("reglages", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
+    init {
+        // Anciens noms du thème et de l'accent (0.9.3 et avant) → clés du kit graphisme.
+        val aReecrire = AnciensChoix.aReecrire(
+            prefs.getString(AnciensChoix.CLE_THEME, null), prefs.getString(AnciensChoix.CLE_ACCENT, null),
+        )
+        if (aReecrire.isNotEmpty()) {
+            val edit = prefs.edit()
+            aReecrire.forEach { (cle, valeur) -> edit.putString(cle, valeur) }
+            edit.apply()
+        }
+    }
+
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     private fun read() = Settings(
-        theme = runCatching { ThemeMode.valueOf(prefs.getString("theme", null) ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
-        // « ORANGE » est devenu « AMBRE » en 0.3.4, puis « CUIVRE » en 0.5.0.
-        accent = runCatching {
-            Accent.valueOf((prefs.getString("accent", null) ?: "SYSTEM").let { if (it == "ORANGE" || it == "AMBRE") "CUIVRE" else it })
-        }.getOrDefault(Accent.SYSTEM),
+        theme = ModeTheme.depuisCle(prefs.getString(AnciensChoix.CLE_THEME, null)),
+        accent = Accent.depuisCle(prefs.getString(AnciensChoix.CLE_ACCENT, null)),
         maxBrightness = prefs.getBoolean("luminosite_max", true),
         keepScreenOn = prefs.getBoolean("ecran_allume", true),
         // Avant 0.4.0, seule l'API existait : qui avait réglé une clé la garde comme source.
@@ -98,8 +150,8 @@ class SettingsRepository(context: Context) {
     fun update(transform: (Settings) -> Settings) {
         val s = transform(_settings.value)
         prefs.edit()
-            .putString("theme", s.theme.name)
-            .putString("accent", s.accent.name)
+            .putString(AnciensChoix.CLE_THEME, s.theme.cle)
+            .putString(AnciensChoix.CLE_ACCENT, s.accent.cle)
             .putBoolean("luminosite_max", s.maxBrightness)
             .putBoolean("ecran_allume", s.keepScreenOn)
             .putString("source", s.source.name)

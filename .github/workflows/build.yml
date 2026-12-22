@@ -1,169 +1,39 @@
-name: Compiler l'APK
+# Fabrication de The French Tchou : la fabrication commune du kit graphisme (guide de style, § 13).
+# - Demande de fusion : essais + APK d'essai (artefact « apk-essai »), sans la vraie clé.
+# - Fusion dans main : APK signé, publié en vX.Y.N et sous « latest ».
+# Le nom de ce fichier ne change pas : le numéro de fabrication (N, et le versionCode) continue.
+# Sans la vraie clé (demandes de fusion), l'APK d'essai est l'appli « ….tchou.dev », qui s'installe à côté.
+name: Fabrication
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  group: fabrication-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-
-      - name: Préparer la clé de signature
-        id: keys
-        env:
-          KEYSTORE_BASE64: ${{ secrets.TCHOU_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
-        shell: bash
-        run: |
-          exec > >(tee "$RUNNER_TEMP/keys.log") 2>&1
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            # Seul le chemin du fichier (pas un secret) est partagé avec les étapes suivantes ;
-            # le mot de passe et le nom de la clé ne sont donnés qu'à l'étape de compilation.
-            echo "TCHOU_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            # Diagnostic sans rien révéler : le mot de passe ouvre-t-il le fichier ? la clé existe-t-elle ?
-            if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD > "$RUNNER_TEMP/ks.txt" 2>&1; then
-              echo "DIAG fichier de cle: ouverture OK"
-              if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null 2>&1; then
-                echo "DIAG nom de la cle: OK"
-              else
-                # Le fichier ne contient qu'une clé privée ? On la prend, quel que soit le nom indiqué.
-                N=$(grep -c "PrivateKeyEntry" "$RUNNER_TEMP/ks.txt" || true)
-                if [ "$N" = "1" ]; then
-                  FOUND=$(grep "PrivateKeyEntry" "$RUNNER_TEMP/ks.txt" | cut -d, -f1)
-                  echo "::add-mask::$FOUND"
-                  printf '%s' "$FOUND" > "$RUNNER_TEMP/alias.txt"
-                  echo "DIAG nom de la cle: absent du fichier, la seule cle privee du fichier est utilisee"
-                else
-                  echo "DIAG nom de la cle: introuvable ($N cles privees dans le fichier)"
-                fi
-              fi
-            else
-              echo "DIAG fichier de cle: ouverture refusee (mot de passe faux ou fichier abime)"
-              KEY_OK=non
-            fi
-            echo "DIAG empreinte SHA-256 du fichier: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-12)"
-            rm -f "$RUNNER_TEMP/ks.txt"
-            if [ "${KEY_OK:-oui}" = "non" ]; then
-              echo "::error::La clé privée ne s'ouvre pas : compilation arrêtée."
-              exit 1
-            fi
-            echo "Signature avec la clé privée du dépôt."
-          elif [ "$GITHUB_REPOSITORY" = "auborddulit/the-french-tchou" ]; then
-            # Jamais d'APK officiel signé avec la clé de développement, que tout le monde possède.
-            echo "DIAG fichier de cle: secret TCHOU_KEYSTORE_BASE64 absent, compilation arretee"
-            echo "::error::Secret TCHOU_KEYSTORE_BASE64 absent : pas de publication sans la clé privée."
-            exit 1
-          else
-            echo "Copie du dépôt sans clé privée : appli d'essai (….tchou.dev), signée avec la clé de développement."
-          fi
-
-      - name: Compiler et tester
-        id: build
-        env:
-          TCHOU_KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
-          # Keystore PKCS12 : la clé a le même mot de passe que le keystore.
-          TCHOU_KEY_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
-          TCHOU_KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
-        shell: bash
-        run: |
-          set -o pipefail
-          # Le nom trouvé dans le fichier de clé, s'il diffère de celui du secret.
-          if [ -f "$RUNNER_TEMP/alias.txt" ]; then export TCHOU_KEY_ALIAS="$(cat "$RUNNER_TEMP/alias.txt")"; fi
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease 2>&1 | tee build.log
-
-      - name: Préparer l'APK
-        if: success()
-        id: apk
-        shell: bash
-        run: |
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          SHORT=$(git rev-parse --short HEAD)
-          mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/the-french-tchou-${VERSION}-${SHORT}.apk"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
-
-      - name: Publier la dernière version
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          gh release delete derniere-version --yes --cleanup-tag || true
-          gh release create derniere-version out/*.apk \
-            --title "The French Tchou ${{ steps.apk.outputs.version }} (${{ steps.apk.outputs.short }})" \
-            --notes "APK compilé automatiquement depuis le commit ${{ github.sha }}. Télécharge le fichier .apk ci-dessous et ouvre-le sur ton téléphone pour l'installer." \
-            --prerelease \
-            --target "${{ github.sha }}"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: success()
-        with:
-          name: apk
-          path: out/*.apk
-
-      - name: Publier l'état de la compilation (branche ci-status)
-        if: always()
-        env:
-          S1: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
-          S2: ${{ secrets.TCHOU_KEY_ALIAS }}
-          S3: ${{ secrets.TCHOU_KEY_PASSWORD }}
-        shell: bash
-        run: |
-          RESULT="${{ steps.build.outcome }}"
-          mkdir -p /tmp/status
-          {
-            echo "resultat: ${RESULT}"
-            echo "commit: ${GITHUB_SHA}"
-            echo "date: $(date -u +%FT%TZ)"
-            echo
-            grep "^DIAG" "$RUNNER_TEMP/keys.log" 2>/dev/null || true
-            echo
-            echo "== erreurs =="
-            grep -E "^e: |error:|FAILED|What went wrong|Could not|Exception" build.log | grep -v "^\s*at " | head -80 || true
-            echo
-            echo "== fin du journal =="
-            tail -n 120 build.log || true
-          } > /tmp/status/raw.txt
-          # Le dépôt est public : on efface toute trace des secrets avant de publier,
-          # ainsi que toute ligne qui parle de clé ou de keystore.
-          python3 - <<'PY'
-          import os
-          text = open('/tmp/status/raw.txt', encoding='utf-8', errors='replace').read()
-          for name in ('S1', 'S2', 'S3'):
-              value = os.environ.get(name, '')
-              if value:
-                  text = text.replace(value, '***')
-          lines = [l if not any(k in l.lower() for k in ('alias', 'keystore', 'password', '.jks', 'signing')) else '[ligne masquée : signature]'
-                   for l in text.splitlines()]
-          open('/tmp/status/status.txt', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-          PY
-          rm /tmp/status/raw.txt
-          cd /tmp/status
-          git init -q
-          git checkout -q -b ci-status
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Compilation ${GITHUB_SHA::7} : ${RESULT}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-status
+    permissions:
+      contents: write # seul le travail « Publication » écrit, sans voir la clé
+    uses: auborddulit/kit-graphisme-app/.github/workflows/fabriquer-apk.yml@main
+    with:
+      nom: The French Tchou
+      fichier: TheFrenchTchou.apk
+      essais: testReleaseUnitTest
+      signature: |
+        TCHOU_KEYSTORE_FILE=fichier
+        TCHOU_KEYSTORE_PASSWORD=mot-de-passe
+        TCHOU_KEY_ALIAS=alias
+        TCHOU_KEY_PASSWORD=mot-de-passe-cle
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.TCHOU_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.TCHOU_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.TCHOU_KEYSTORE_PASSWORD }}

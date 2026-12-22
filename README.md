@@ -30,7 +30,7 @@ Deux sources au choix, dans les Réglages :
 
 ## Installer
 
-Télécharge le fichier `.apk` de la [dernière version](../../releases/tag/derniere-version) depuis ton téléphone et ouvre-le. Android te demandera d'autoriser l'installation depuis ton navigateur ou ton gestionnaire de fichiers.
+Télécharge `TheFrenchTchou.apk` depuis la [dernière version](../../releases/latest) sur ton téléphone et ouvre-le. Android te demandera d'autoriser l'installation depuis ton navigateur ou ton gestionnaire de fichiers.
 
 Chaque pull request est compilée et testée avant fusion. Une fois fusionnée, la modification compile automatiquement un nouvel APK (voir l'onglet *Actions*), qui remplace la dernière version.
 
@@ -60,6 +60,20 @@ Compilée ailleurs (sur ton ordinateur, dans une copie du dépôt), l'appli est 
 
 ## Compiler soi-même
 
+Le kit graphisme commun (thème, couleurs, police, composants) est un sous-module Git, dans `kit-graphisme-app/` : il faut le récupérer avec le reste.
+
+```
+git clone --recurse-submodules https://github.com/auborddulit/the-french-tchou.git
+```
+
+Dans un dépôt déjà cloné :
+
+```
+git submodule update --init
+```
+
+Puis :
+
 ```
 ./gradlew assembleRelease
 ```
@@ -76,6 +90,6 @@ GPL-3.0 ou ultérieure, voir [LICENSE](LICENSE).
 
 Horaires : SNCF, jeux « Horaires des lignes TGV, Intercités et TER » et temps réel GTFS-RT, via [transport.data.gouv.fr](https://transport.data.gouv.fr), sous licence ODbL.
 
-Police du titre : [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1, voir `licences/Outfit-OFL.txt`).
+Police du titre : [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1), fournie par le [kit graphisme](https://github.com/auborddulit/kit-graphisme-app), voir `kit-graphisme-app/licences/Outfit-OFL.txt`.
 
 Bibliothèques utilisées : [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) et [ZXing](https://github.com/zxing/zxing) (Apache 2.0), AndroidX et Jetpack Compose (Apache 2.0).

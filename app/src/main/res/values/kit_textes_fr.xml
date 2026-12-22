@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes du kit graphisme affichés par Tchou, repris en français : sans eux, un téléphone réglé
+     dans une autre langue que le français afficherait les textes anglais du kit (langue par défaut)
+     au milieu d'une appli tout en français. Mêmes textes que kit-base/res/values-fr/kit_textes.xml.
+     À retirer avec le ticket des langues (français et anglais). -->
+<resources>
+    <string name="kit_reglages">Réglages</string>
+    <string name="kit_retour">Retour</string>
+
+    <string name="kit_section_apparence">Apparence</string>
+
+    <string name="kit_theme">Thème</string>
+    <string name="kit_theme_systeme">Système</string>
+    <string name="kit_theme_clair">Clair</string>
+    <string name="kit_theme_sombre">Sombre</string>
+    <string name="kit_theme_aide">«\u00A0Système\u00A0» suit le mode clair ou sombre du téléphone.</string>
+
+    <string name="kit_accent">Couleur d\'accent</string>
+    <string name="kit_accent_systeme">Système</string>
+    <string name="kit_accent_sarcelle">Sarcelle</string>
+    <string name="kit_accent_bleu">Bleu</string>
+    <string name="kit_accent_prune">Prune</string>
+    <string name="kit_accent_cuivre">Cuivre</string>
+    <string name="kit_accent_ocre">Ocre</string>
+    <string name="kit_accent_vert">Vert</string>
+    <string name="kit_accent_aide_systeme">Système · la couleur de ton fond d\'écran</string>
+    <string name="kit_accent_aide_sans_systeme">Système · sarcelle, ton téléphone ne donne pas de couleur</string>
+</resources>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Train
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -39,16 +41,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -78,11 +79,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.ui.InfoCell
-import io.github.auborddulit.tchou.ui.Pill
-import io.github.auborddulit.tchou.ui.SecondaryButton
-import io.github.auborddulit.tchou.ui.TCard
-import io.github.auborddulit.tchou.ui.TopBar
-import io.github.auborddulit.tchou.ui.theme.LocalTchou
+import io.github.auborddulit.tchou.ui.CarteTouchable
+import io.github.auborddulit.tchou.ui.FondDuCode
+import io.github.auborddulit.kit.BoutonSecondaire
+import io.github.auborddulit.kit.Carte
+import io.github.auborddulit.kit.EnTeteSecondaire
+import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.tchou.ui.PastilleIcone
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
 import java.time.format.DateTimeFormatter
@@ -99,7 +102,7 @@ fun TicketScreen(
     onStation: (id: String, name: String, from: java.time.LocalDateTime?) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val c = LocalTchou.current
+    val c = Kit.couleurs
     val repo = ctx.app.tickets
     val tickets by repo.tickets.collectAsStateWithLifecycle()
     // Plusieurs passagers sur ce train : on passe de l'un à l'autre sans quitter l'écran.
@@ -119,184 +122,184 @@ fun TicketScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
-        TopBar("Billet", onBack = onBack, backLabel = "Retour à mes voyages") {
+        EnTeteSecondaire("Billet", onRetour = onBack) {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options", tint = c.text) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options", tint = c.texte) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(t.id) })
                     DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
                 }
             }
         }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
 
-        val travellers = remember(t, tickets) { travellersOf(t, tickets) }
-        if (travellers.size > 1) {
-            val index = travellers.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
-            val go = { step: Int -> currentId = travellers[(index + step + travellers.size) % travellers.size].id }
-            TravellerSwitch(
-                onPrevious = { go(-1) }, onNext = { go(1) },
-                buttonColor = c.surface, iconColor = c.text,
-                modifier = Modifier.semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
-            ) {
-                Text(
-                    travellerLabel(t, index), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text("Billet ${index + 1} sur ${travellers.size}", fontSize = 13.sp, color = c.muted)
-            }
-        }
-
-        TCard(padding = 18.dp, radius = 20.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(t.title)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    t.localDate?.format(LONG_DATE)?.replaceFirstChar { it.titlecase(Locale.FRENCH) } ?: "",
-                    fontSize = 13.sp, color = c.muted,
-                )
-            }
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Ticket.formatTime(t.depTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.text)
-                    Text(t.from, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-                }
-                Column(
-                    Modifier.padding(top = 12.dp, start = 6.dp, end = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            val travellers = remember(t, tickets) { travellersOf(t, tickets) }
+            if (travellers.size > 1) {
+                val index = travellers.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
+                val go = { step: Int -> currentId = travellers[(index + step + travellers.size) % travellers.size].id }
+                TravellerSwitch(
+                    onPrevious = { go(-1) }, onNext = { go(1) },
+                    modifier = Modifier.semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.muted)
-                    t.duration?.let { Text(it.pretty(), fontSize = 12.sp, color = c.muted) }
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Ticket.formatTime(t.arrTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.text)
-                    Text(t.to, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text, textAlign = TextAlign.End)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            val cells = buildList {
-                if (t.coach.isNotBlank()) add("Voiture" to t.coach)
-                if (t.seat.isNotBlank()) add("Place" to t.seat)
-                if (t.travelClass.isNotBlank()) add("Classe" to t.travelClass)
-                if (t.passenger.isNotBlank()) add("Passager" to t.passenger)
-                if (t.reference.isNotBlank()) add("Référence" to t.reference)
-                if (t.price.isNotBlank()) add("Prix" to t.price)
-            }
-            cells.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    pair.forEach { (l, v) -> InfoCell(l, v, Modifier.weight(1f)) }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-
-        TCard(onClick = { onControl(t.id) }, padding = 14.dp, radius = 20.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(
-                    Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(Color.White).padding(6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (codeBitmap != null) Image(codeBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
-                    else Icon(Icons.Outlined.QrCode2, null, tint = Color(0xFF8A9397), modifier = Modifier.size(40.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Afficher pour le contrôle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text)
                     Text(
-                        if (codeBitmap != null) "Code en plein écran, luminosité au maximum" else "Aucun code trouvé dans le PDF",
-                        fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+                        travellerLabel(t, index), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("Billet ${index + 1} sur ${travellers.size}", fontSize = 13.sp, color = c.texteSecondaire)
+                }
+            }
+
+            Carte(interieur = PaddingValues(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PastilleIcone(t.title, Icons.Outlined.Train)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        t.localDate?.format(LONG_DATE)?.replaceFirstChar { it.titlecase(Locale.FRENCH) } ?: "",
+                        fontSize = 13.sp, color = c.texteSecondaire,
                     )
                 }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
-            }
-        }
-
-        // Arrêts et temps réel : seulement si la source choisie est prête (sinon, section masquée).
-        var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
-        val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-        val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
-        val available = ctx.app.trains.available(settings, openData)
-        if (available) {
-            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
-                if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
-            }
-            val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
-            val lifecycle = LocalLifecycleOwner.current.lifecycle
-            LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, manualMode, lifecycle) {
-                // Automatique : rechargé toutes les 2 minutes tant que l'écran est visible (la position avance entre deux).
-                // Appli en arrière-plan : on arrête, pour ne rien télécharger sans que ce soit vu ;
-                // au retour, on recharge tout de suite (sauf si le dernier temps réel a moins de 2 minutes).
-                // Manuelle : rien n'est téléchargé ici ; on relit le dernier temps réel connu (actualisé ailleurs, peut-être).
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    while (ctx.app.trains.realtimeUseful(t)) {
-                        realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull() ?: realtime
-                        kotlinx.coroutines.delay(if (manualMode) 30_000 else 120_000)
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(Ticket.formatTime(t.depTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.texte)
+                        Text(t.from, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte)
+                    }
+                    Column(
+                        Modifier.padding(top = 12.dp, start = 6.dp, end = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.texteSecondaire)
+                        t.duration?.let { Text(it.pretty(), fontSize = 12.sp, color = c.texteSecondaire) }
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(Ticket.formatTime(t.arrTime), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = c.texte)
+                        Text(t.to, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.texte, textAlign = TextAlign.End)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
+                val cells = buildList {
+                    if (t.coach.isNotBlank()) add("Voiture" to t.coach)
+                    if (t.seat.isNotBlank()) add("Place" to t.seat)
+                    if (t.travelClass.isNotBlank()) add("Classe" to t.travelClass)
+                    if (t.passenger.isNotBlank()) add("Passager" to t.passenger)
+                    if (t.reference.isNotBlank()) add("Référence" to t.reference)
+                    if (t.price.isNotBlank()) add("Prix" to t.price)
+                }
+                cells.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { (l, v) -> InfoCell(l, v, Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
-            var refreshing by remember(t.id) { mutableStateOf(false) }
-            val manual = if (manualMode && ctx.app.trains.realtimeUseful(t)) ManualRefresh(refreshing) {
-                refreshing = true
-                scope.launch {
-                    val info = runCatching { ctx.app.trains.realtime(t, asked = true) }.getOrNull()
-                    if (info != null) realtime = info
-                    else Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
-                    refreshing = false
-                }
-            } else null
-            val stops = t.stops
-            if (!stops.isNullOrEmpty()) {
-                StopsSection(t, stops, realtime, manual) { stationId, name ->
-                    // Voyage à venir : on ouvre le tableau à l'heure du passage du train (si c'est plus tard qu'aujourd'hui).
-                    val now = java.time.LocalDateTime.now(Ticket.ZONE)
-                    val dep = t.departure?.minusMinutes(30)
-                    onStation(stationId, name, dep?.takeIf { it.isAfter(now.plusHours(2)) })
+
+            CarteTouchable(onClick = { onControl(t.id) }, interieur = PaddingValues(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(
+                        Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(FondDuCode).padding(6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (codeBitmap != null) Image(codeBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
+                        else Icon(Icons.Outlined.QrCode2, null, tint = c.texteAttenue, modifier = Modifier.size(40.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Afficher pour le contrôle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+                        Text(
+                            if (codeBitmap != null) "Code en plein écran, luminosité au maximum" else "Aucun code trouvé dans le PDF",
+                            fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.texteSecondaire)
                 }
             }
-        }
 
-        Spacer(Modifier.height(4.dp))
-
-        val journey = remember(t, tickets) { journeyOf(t, tickets) }
-        SecondaryButton(
-            if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
-            onClick = { addToCalendar(ctx, journey) }, icon = Icons.Outlined.CalendarMonth,
-        )
-        // Padpermi : seulement s'il est installé, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
-        var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
-        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); now = java.time.LocalDateTime.now(Ticket.ZONE) } }
-        val homeLive by ctx.app.trains.live.collectAsStateWithLifecycle()
-        val padpermiActions = remember(journey, now, realtime, homeLive) {
-            if (!padpermiInstalled(ctx)) emptyList()
-            else PadpermiLink.actions(journey, now) { leg ->
-                val info = if (leg.id == t.id) realtime ?: ctx.app.trains.knownRealtime(leg) else ctx.app.trains.knownRealtime(leg)
-                LiveTrip.of(leg, info)
+            // Arrêts et temps réel : seulement si la source choisie est prête (sinon, section masquée).
+            var realtime by remember(t.id) { mutableStateOf<io.github.auborddulit.tchou.net.RealtimeInfo?>(null) }
+            val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+            val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+            val available = ctx.app.trains.available(settings, openData)
+            if (available) {
+                LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready) {
+                    if (t.stops == null) runCatching { ctx.app.trains.ensureStops(t.id) }
+                }
+                val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(t.id, settings.source, settings.apiKey, openData.ready, manualMode, lifecycle) {
+                    // Automatique : rechargé toutes les 2 minutes tant que l'écran est visible (la position avance entre deux).
+                    // Appli en arrière-plan : on arrête, pour ne rien télécharger sans que ce soit vu ;
+                    // au retour, on recharge tout de suite (sauf si le dernier temps réel a moins de 2 minutes).
+                    // Manuelle : rien n'est téléchargé ici ; on relit le dernier temps réel connu (actualisé ailleurs, peut-être).
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (ctx.app.trains.realtimeUseful(t)) {
+                            realtime = runCatching { ctx.app.trains.realtime(t) }.getOrNull() ?: realtime
+                            kotlinx.coroutines.delay(if (manualMode) 30_000 else 120_000)
+                        }
+                    }
+                }
+                var refreshing by remember(t.id) { mutableStateOf(false) }
+                val manual = if (manualMode && ctx.app.trains.realtimeUseful(t)) ManualRefresh(refreshing) {
+                    refreshing = true
+                    scope.launch {
+                        val info = runCatching { ctx.app.trains.realtime(t, asked = true) }.getOrNull()
+                        if (info != null) realtime = info
+                        else Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                        refreshing = false
+                    }
+                } else null
+                val stops = t.stops
+                if (!stops.isNullOrEmpty()) {
+                    StopsSection(t, stops, realtime, manual) { stationId, name ->
+                        // Voyage à venir : on ouvre le tableau à l'heure du passage du train (si c'est plus tard qu'aujourd'hui).
+                        val now = java.time.LocalDateTime.now(Ticket.ZONE)
+                        val dep = t.departure?.minusMinutes(30)
+                        onStation(stationId, name, dep?.takeIf { it.isAfter(now.plusHours(2)) })
+                    }
+                }
             }
-        }
-        padpermiActions.forEach { a -> SecondaryButton(a.label, onClick = { openPadpermi(ctx, a.link) }) }
-        if (padpermiActions.isNotEmpty()) {
-            Text(
-                "Ouvre Padpermi avec la gare et l'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.",
-                fontSize = 13.sp, color = c.muted, lineHeight = 18.sp,
+
+            Spacer(Modifier.height(4.dp))
+
+            val journey = remember(t, tickets) { journeyOf(t, tickets) }
+            BoutonSecondaire(
+                if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
+                onClick = { addToCalendar(ctx, journey) }, icone = Icons.Outlined.CalendarMonth,
             )
-        }
-        val hasPdf = remember(t.id, t.pdfFile) { repo.pdfFile(t) != null }
-        if (hasPdf) {
-            TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
-                Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.accentText)
-                Spacer(Modifier.size(8.dp))
-                Text("Ouvrir le PDF d'origine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+            // Padpermi : seulement s'il est installé, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
+            var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
+            LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); now = java.time.LocalDateTime.now(Ticket.ZONE) } }
+            val homeLive by ctx.app.trains.live.collectAsStateWithLifecycle()
+            val padpermiActions = remember(journey, now, realtime, homeLive) {
+                if (!padpermiInstalled(ctx)) emptyList()
+                else PadpermiLink.actions(journey, now) { leg ->
+                    val info = if (leg.id == t.id) realtime ?: ctx.app.trains.knownRealtime(leg) else ctx.app.trains.knownRealtime(leg)
+                    LiveTrip.of(leg, info)
+                }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.muted)
-            Spacer(Modifier.size(8.dp))
-            Text("Enregistré sur le téléphone · disponible hors ligne", fontSize = 13.sp, color = c.muted)
+            padpermiActions.forEach { a -> BoutonSecondaire(a.label, onClick = { openPadpermi(ctx, a.link) }) }
+            if (padpermiActions.isNotEmpty()) {
+                Text(
+                    "Ouvre Padpermi avec la gare et l'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.",
+                    fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
+                )
+            }
+            val hasPdf = remember(t.id, t.pdfFile) { repo.pdfFile(t) != null }
+            if (hasPdf) {
+                TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                    Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.texteAccentDoux)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Ouvrir le PDF d'origine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.texteSecondaire)
+                Spacer(Modifier.size(8.dp))
+                Text("Enregistré sur le téléphone · disponible hors ligne", fontSize = 13.sp, color = c.texteSecondaire)
+            }
         }
     }
 

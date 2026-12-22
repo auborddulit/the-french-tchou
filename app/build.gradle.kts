@@ -6,6 +6,9 @@ plugins {
 }
 
 // La vraie clé de signature (privée) n'existe que si TCHOU_KEYSTORE_FILE la désigne.
+// Version commune à toutes les apps (guide du kit, § 13) : X.Y décidé ici, N = numéro de fabrication.
+val numeroFabrication = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+
 val privateKeystore: File? = System.getenv("TCHOU_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
@@ -16,8 +19,8 @@ android {
         applicationId = "io.github.auborddulit.tchou"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.9.3"
+        versionCode = numeroFabrication
+        versionName = "0.10.$numeroFabrication"
         // Sans la clé privée, l'appli est une autre appli (« ….tchou.dev ») : un APK signé avec la
         // clé de développement, que tout le monde possède, ne peut pas remplacer la vraie Tchou.
         if (privateKeystore == null) {
@@ -78,6 +81,9 @@ android {
 }
 
 dependencies {
+    // Kit graphisme commun (sous-module kit-graphisme-app/) : thème, couleurs, police Outfit, composants.
+    implementation(project(":kit-compose"))
+
     val composeBom = platform("androidx.compose:compose-bom:2025.05.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
