@@ -1,6 +1,337 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Textes de Tchou en anglais britannique (langue par défaut). Le français est dans values-fr, avec les mêmes clés.
+     Les textes communs aux applis (Réglages, Retour, thème, accent…) viennent du kit graphisme : kit_textes.xml. -->
 <resources>
+    <!-- Nom et manifeste -->
     <string name="app_label">Tchou</string>
     <string name="app_name_full">The French Tchou</string>
-    <string name="import_label">Importer dans Tchou</string>
+    <string name="import_label">Import into Tchou</string>
+
+    <!-- Langue des dates et des nombres : celle des textes ci-dessous, pas celle du téléphone -->
+    <string name="text_locale">en-GB</string>
+
+    <!-- Communs à plusieurs écrans -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="realtime_unavailable">Live updates unavailable (network?)</string>
+    <string name="coach">Coach</string>
+    <string name="seat">Seat</string>
+    <string name="travel_class">Class</string>
+    <string name="passenger">Passenger</string>
+    <string name="reference">Reference</string>
+    <string name="price">Price</string>
+    <string name="departure">From</string>
+    <string name="arrival">To</string>
+    <string name="coach_value">Coach %1$s</string>
+    <string name="seat_value">Seat %1$s</string>
+    <string name="class_value">Class %1$s</string>
+    <string name="ref_value">Ref. %1$s</string>
+    <string name="delay_minutes">+%1$s min</string>
+    <string name="on_time">On time</string>
+    <string name="ticket_number">Ticket %1$s</string>
+    <string name="ticket_number_of">Ticket %1$s of %2$s</string>
+    <string name="previous_passenger">Previous passenger</string>
+    <string name="next_passenger">Next passenger</string>
+    <string name="open_original_pdf">Open the original PDF</string>
+    <string name="connection_at">Change at %1$s · %2$s</string>
+
+    <!-- Actualisation manuelle du temps réel -->
+    <string name="realtime_never">Live updates not loaded yet</string>
+    <string name="realtime_at">Live updates from %1$s</string>
+    <string name="realtime_on">Live updates from %1$s at %2$s</string>
+
+    <!-- Accueil -->
+    <string name="trips_upcoming">Upcoming · %1$s</string>
+    <string name="trips_past">Past</string>
+    <string name="trips_today">Today</string>
+    <string name="trips_tomorrow">Tomorrow</string>
+    <string name="trips_yesterday">Yesterday</string>
+    <string name="trips_no_date">Unknown date</string>
+    <string name="trips_none_past">No past trips.</string>
+    <string name="trips_none_upcoming">No upcoming trips.\nImport the PDF ticket you received by email, using the button below or by sharing it to Tchou.</string>
+    <string name="trips_import">Import PDF tickets</string>
+    <string name="trips_import_help">One or more PDFs at a time. You can also share them to Tchou from your email app.</string>
+    <string name="trip_leaving_now">Leaving now</string>
+    <string name="trip_leaves_in">Leaves in %1$s min</string>
+    <string name="trip_in_progress">In progress</string>
+    <string name="trip_cancelled">Cancelled</string>
+    <string name="trip_stop_cancelled">Stop cancelled</string>
+    <string name="trip_disrupted">Disruption</string>
+    <string name="trip_ref">"Ref. "</string>
+    <string name="link_no_ticket">No ticket for this train</string>
+
+    <!-- Billet -->
+    <string name="ticket_title">Ticket</string>
+    <string name="ticket_edit">Edit</string>
+    <string name="ticket_show_control">Show for inspection</string>
+    <string name="ticket_code_help">Full-screen code, maximum brightness</string>
+    <string name="ticket_no_code">No code found in the PDF</string>
+    <string name="ticket_add_calendar">Add to calendar</string>
+    <string name="ticket_add_trip_calendar">Add trip to calendar</string>
+    <string name="ticket_padpermi_join">Get to the departure station</string>
+    <string name="ticket_padpermi_continue">Continue after arrival</string>
+    <string name="ticket_padpermi_help">Opens Padpermi with only the station and time. Your name, reference and code never leave Tchou.</string>
+    <string name="ticket_saved_offline">Saved on your phone · available offline</string>
+    <string name="ticket_delete_title">Delete this ticket?</string>
+    <string name="ticket_delete_text">The ticket and its PDF will be erased from your phone.</string>
+    <string name="ticket_open_with">Open the ticket with…</string>
+    <string name="ticket_no_pdf_app">No app found to read PDFs.</string>
+    <string name="ticket_no_calendar_app">No calendar app found.</string>
+    <string name="edit_title">Edit ticket</string>
+
+    <!-- Événement d'agenda -->
+    <string name="calendar_heading">Your trip</string>
+    <string name="calendar_departure">Departure on %1$s, %2$s</string>
+    <string name="calendar_arrival">Arrival at %1$s</string>
+    <string name="calendar_duration">Duration: %1$s</string>
+    <string name="calendar_connection">Change at %1$s: %2$s</string>
+    <plurals name="calendar_references">
+        <item quantity="one">Reference: %1$s</item>
+        <item quantity="other">References: %1$s</item>
+    </plurals>
+
+    <!-- Contrôle -->
+    <string name="control_brightness">Max brightness</string>
+    <string name="control_code">Ticket code</string>
+    <string name="control_no_code">No code was found in this PDF.\nOpen the original PDF from the ticket.</string>
+    <string name="control_screen_on">The screen stays on while the code is shown</string>
+
+    <!-- Arrêts du train -->
+    <string name="stops_title">Train stops</string>
+    <plurals name="stops_summary">
+        <item quantity="one">%1$s → %2$s · %3$s stop on your trip</item>
+        <item quantity="other">%1$s → %2$s · %3$s stops on your trip</item>
+    </plurals>
+    <string name="stops_collapse">Collapse</string>
+    <string name="stops_expand">Expand</string>
+    <string name="stops_origin_label">Coming from</string>
+    <string name="stops_origin_value">%1$s (origin)</string>
+    <string name="stops_final">Final destination</string>
+    <string name="stops_help">Tap a station to see its departures and arrivals.</string>
+    <plurals name="stops_hidden">
+        <item quantity="one">%1$s other stop</item>
+        <item quantity="other">%1$s other stops</item>
+    </plurals>
+    <string name="stops_board">Get on</string>
+    <string name="stops_alight">Get off</string>
+    <string name="stops_origin">Origin</string>
+    <string name="stops_terminus">Terminus</string>
+    <string name="stops_realtime">"Live: "</string>
+    <string name="stops_cancelled">train cancelled</string>
+    <string name="stops_stop_cancelled">stop at %1$s cancelled</string>
+    <string name="stops_delayed">departure +%1$s min (%2$s)</string>
+    <string name="stops_disrupted">disruption reported</string>
+    <string name="stops_unknown">no delay reported</string>
+    <string name="stops_on_time">on time</string>
+    <string name="stops_updated_now">Updated just now</string>
+    <string name="stops_updated_ago">Updated %1$s min ago</string>
+
+    <!-- Position estimée du train -->
+    <string name="position_at_stop">Stopped at %1$s</string>
+    <string name="position_between">Between %1$s and %2$s</string>
+    <string name="position_train_at_stop">The train is stopped at %1$s</string>
+    <string name="position_train_between">The train is between %1$s and %2$s</string>
+    <string name="position_leaves">leaves at %1$s</string>
+    <string name="position_reaches_now">arrives at %1$s in a moment</string>
+    <string name="position_reaches_minutes">arrives at %1$s in %2$s min</string>
+    <string name="position_reaches_hours">arrives at %1$s in %2$s h %3$s</string>
+    <string name="position_arrival">arrives at %1$s around %2$s</string>
+    <string name="position_estimated">Position estimated from the timetable and announced delays.</string>
+
+    <!-- Tableau d'une gare -->
+    <string name="station_default">Station</string>
+    <string name="station_open_data">Open data timetable</string>
+    <string name="station_live">Live</string>
+    <string name="station_loading">Loading…</string>
+    <string name="station_open_data_updated">Open data timetable · delays updated at %1$s</string>
+    <string name="station_live_updated">Live · updated at %1$s</string>
+    <string name="station_departures">Departures</string>
+    <string name="station_arrivals">Arrivals</string>
+    <string name="station_time">TIME</string>
+    <string name="station_from">FROM</string>
+    <string name="station_to">TO</string>
+    <string name="station_platform">PLAT.</string>
+    <string name="station_no_arrivals">No arrivals scheduled for now.</string>
+    <string name="station_no_departures">No departures scheduled for now.</string>
+    <string name="station_more">Show more trains</string>
+    <string name="station_no_platforms">Platforms are not published as open data: check the screens at the station.</string>
+    <string name="station_platform_help">The platform appears once SNCF publishes it.</string>
+    <string name="station_cancelled">cancelled</string>
+    <string name="station_on_time">on time</string>
+    <string name="station_my_train">Your train</string>
+    <string name="station_favorite_remove">Remove from favourite stations</string>
+    <string name="station_favorite_add">Add to favourite stations</string>
+    <string name="station_no_network">No network: the board is not available.</string>
+    <string name="station_failed">The board could not be loaded.</string>
+    <string name="mode_coach">Coach</string>
+    <string name="mode_ter_coach">TER coach</string>
+    <string name="mode_shuttle">Shuttle</string>
+
+    <!-- Import -->
+    <string name="import_title">New ticket</string>
+    <string name="import_index">%1$s of %2$s</string>
+    <string name="import_reading">Reading the ticket…</string>
+    <string name="import_reading_index">Reading ticket %1$s of %2$s…</string>
+    <string name="import_back">Back</string>
+    <string name="import_unreadable">Unreadable, skipped: %1$s</string>
+    <string name="import_read">Ticket read automatically</string>
+    <string name="import_to_complete">Ticket to complete</string>
+    <string name="import_code_found">code found</string>
+    <string name="import_code_missing">no code found</string>
+    <string name="import_code_image">Code found in the PDF</string>
+    <string name="import_code_check">This is the code that will be shown for inspection. Check that it is the one on your ticket.</string>
+    <string name="import_check">Check the details, you can still change everything.</string>
+    <string name="import_skip">Skip this ticket</string>
+    <string name="import_save_next">Save · next</string>
+    <string name="import_report">Report this format</string>
+    <string name="import_report_advice">Tchou did not recognise this ticket: fill it in by hand, you can still open the original PDF. To have it read automatically one day, report it: describe the type of ticket (OUIGO, TGV INOUI, TER, Intercités…), where you bought it and what was misread. Never attach your ticket: it contains your name and an access code. The app sends nothing.</string>
+
+    <!-- Champs d'un billet -->
+    <string name="field_operator">Operator</string>
+    <string name="field_train_number">Train no.</string>
+    <string name="field_date">Date (dd/mm/yyyy)</string>
+    <string name="field_departure_time">Departure time</string>
+    <string name="field_arrival_time">Arrival time</string>
+    <string name="field_invalid">Correct the date or time in red before saving (for example 08/12/2026 and 14:05).</string>
+
+    <!-- Réglages -->
+    <string name="settings_control">Ticket inspection</string>
+    <string name="settings_brightness">Maximum brightness</string>
+    <string name="settings_screen_on">Keep the screen on</string>
+    <string name="settings_realtime">Timetable and live updates</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_help">“System” follows your phone’s language. Station names and SNCF messages stay in French.</string>
+    <string name="settings_export">Export a backup</string>
+    <string name="settings_restore">Restore a backup</string>
+    <string name="settings_backup_file">tchou-backup-%1$s.zip</string>
+    <string name="settings_exported">Backup saved.</string>
+    <string name="settings_export_failed">The backup failed.</string>
+    <string name="settings_not_a_backup">This file is not a Tchou backup.</string>
+    <plurals name="settings_restored">
+        <item quantity="one">%1$s ticket restored.</item>
+        <item quantity="other">%1$s tickets restored.</item>
+    </plurals>
+
+    <!-- Réglages : source des horaires -->
+    <string name="source_help">Your trains\' stops, live delays and station boards. Choose where this information comes from.</string>
+    <string name="source_open_data">Open data</string>
+    <string name="source_api">SNCF API</string>
+    <string name="source_favorites">Favourite stations</string>
+    <string name="source_no_favorites">None yet. Add some here, or with the star on a station board.</string>
+    <string name="source_remove">Remove %1$s</string>
+    <string name="source_add_station">Add a station</string>
+    <string name="source_search">Search</string>
+    <string name="source_search_failed">Search failed (network?)</string>
+    <string name="source_no_station">No station found.</string>
+    <string name="open_data_help">No key or account needed. SNCF timetables (TGV, Intercités, TER) are downloaded once (about 6 MB), then everything works offline. Only delays need the network (about 1 MB per refresh). Platforms are not available.</string>
+    <string name="open_data_updating">Updating…</string>
+    <string name="open_data_until">Timetable until %1$s</string>
+    <string name="open_data_imported">updated on %1$s</string>
+    <string name="open_data_size">%1$s MB on your phone</string>
+    <string name="open_data_missing">Timetable not downloaded yet.</string>
+    <string name="open_data_update">Update now</string>
+    <string name="open_data_download">Download the timetable</string>
+    <string name="open_data_auto">Automatic update</string>
+    <string name="open_data_auto_help">Every week, on Wi-Fi only</string>
+    <string name="api_help">With a personal key (free, on request from SNCF): the same information, plus platforms when SNCF publishes them. Every screen makes online requests.</string>
+    <string name="api_key">SNCF API key</string>
+    <string name="api_key_hide">Hide the key</string>
+    <string name="api_key_show">Show the key</string>
+    <string name="api_key_get">Get a key</string>
+    <string name="api_key_checking">Checking…</string>
+    <string name="api_key_erased">Key erased.</string>
+    <string name="api_key_accepted">Key saved and accepted by SNCF.</string>
+    <string name="api_key_no_detail">no details</string>
+    <string name="api_key_dns">Key saved, but api.sncf.com could not be found (DNS problem, or network access blocked for Tchou).</string>
+    <string name="api_key_timeout">Key saved, but the SNCF server is not responding in time.</string>
+    <string name="api_key_refused_connection">Key saved, but the connection to the SNCF server was refused or dropped.</string>
+    <string name="api_key_ssl">Key saved, but the secure connection failed.</string>
+    <string name="api_key_unchecked">The key could not be checked.</string>
+
+    <!-- Réglages : actualisation du temps réel et données mobiles -->
+    <string name="usage_title">Live updates</string>
+    <string name="usage_auto">Automatic</string>
+    <string name="usage_manual">Manual</string>
+    <string name="usage_auto_help">Delays update by themselves while a screen shows them, at most every 2 minutes. With open data, each refresh uses about 1 MB.</string>
+    <string name="usage_manual_help">No live updates are downloaded until you tap “Refresh”. You see the latest known updates and their time.</string>
+    <string name="usage_alert">Mobile data alert</string>
+    <string name="usage_alert_help">A message warns you once a day above the limit</string>
+    <string name="usage_threshold">Daily limit</string>
+    <string name="usage_mb">MB</string>
+    <string name="usage_invalid">A number from 1 to 9999. The saved limit is still %1$s MB.</string>
+    <string name="usage_today">Today</string>
+    <string name="usage_ratio">%1$s MB / %2$s MB</string>
+    <string name="usage_ratio_spoken">%1$s MB of %2$s MB</string>
+    <string name="usage_help">Downloaded for live updates on mobile data. Wi-Fi is not counted. Approximate volume: headers and encryption are left out, so Android measures slightly more. This counter stays on your phone and restarts from zero every day.</string>
+    <string name="usage_alert_title">%1$s MB downloaded today</string>
+    <string name="usage_alert_text">Live updates have used %1$s MB of mobile data today. With manual updates, nothing is downloaded until you tap “Refresh”. You can change this later in Settings.</string>
+    <string name="usage_alert_manual">Switch to manual updates</string>
+    <string name="usage_alert_keep">Keep automatic updates</string>
+
+    <!-- Mise à jour des horaires open data : avancement -->
+    <string name="progress_preparing">Preparing…</string>
+    <string name="progress_download">Downloading the timetable…</string>
+    <string name="progress_download_percent">Downloading… %1$s%%</string>
+    <string name="progress_download_mb">Downloading… %1$s MB</string>
+    <string name="progress_stations">Importing stations…</string>
+    <string name="progress_trains">Importing trains…</string>
+    <string name="progress_calendar">Importing the calendar…</string>
+    <string name="progress_times">Importing times…</string>
+    <string name="progress_times_rows">Importing times… %1$s,000 rows</string>
+    <string name="progress_index">Indexing…</string>
+    <string name="progress_done">Timetable up to date.</string>
+
+    <!-- Problèmes expliqués à l'utilisateur -->
+    <string name="problem_key_refused">SNCF API key refused.</string>
+    <string name="problem_too_many_requests">Too many requests to the SNCF API, try again later.</string>
+    <string name="problem_sncf_server">The SNCF server replied %1$s.</string>
+    <string name="problem_timetable_server">The timetable server replied %1$s.</string>
+    <string name="problem_realtime_server">The live update server replied %1$s.</string>
+    <string name="problem_tickets_not_saved">The ticket list could not be saved.</string>
+    <string name="problem_timetable_not_saved">The timetable could not be saved.</string>
+    <string name="problem_station_not_found">Station not found: %1$s</string>
+    <string name="problem_timetable_missing">The open data timetable has not been downloaded yet (Settings).</string>
+    <string name="problem_key_missing">No SNCF API key is set.</string>
+    <string name="problem_no_network">No network (or Tchou is blocked by the firewall).</string>
+    <string name="problem_timetable_timeout">The timetable server is not responding. Try again later.</string>
+    <string name="problem_update_failed">Update failed.</string>
+    <string name="problem_file_not_opened">The file could not be opened.</string>
+    <string name="problem_file_forbidden">Tchou is not allowed to read this file.</string>
+    <string name="problem_pdf_unreadable_or_locked">This file is not a readable PDF (or it is password-protected).</string>
+    <string name="problem_pdf_locked">This PDF is password-protected.</string>
+    <string name="problem_pdf_unreadable">This file is not a readable PDF.</string>
+    <string name="problem_pdf_too_big">This PDF is too large to be read on this phone.</string>
+    <string name="problem_import_failed">Import failed.</string>
+    <plurals name="problem_no_file_read">
+        <item quantity="one">None of the %1$s files could be read.</item>
+        <item quantity="other">None of the %1$s files could be read.</item>
+    </plurals>
+
+    <!-- À propos -->
+    <string name="about_version">Version %1$s (%2$s)</string>
+    <string name="about_summary">Your SNCF train tickets in your pocket: the code to show the inspector, the stops and live updates.</string>
+    <string name="about_free">Free software</string>
+    <string name="about_free_text">The French Tchou is free software, distributed under the GNU GPL version 3 licence: you can use, study, modify and redistribute it. It comes with no warranty.</string>
+    <string name="about_licence_text">GPL-3.0 licence text</string>
+    <string name="about_licence_url">https://www.gnu.org/licenses/gpl-3.0.html</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_none">No account, no ads, no analytics, no Google services.</string>
+    <string name="about_privacy_tickets">Your tickets stay on this phone: they are not sent anywhere, and they are excluded from Android\'s cloud backups. Only the backup you export yourself from the settings contains them.</string>
+    <string name="about_privacy_network">The app only connects to the Internet for train times: it downloads SNCF\'s public timetable or, if you entered a key, queries the SNCF API with the number and date of your trains and the stations you view. On the day of a trip, the home screen also refreshes that train\'s delay (at most every 2 minutes, while it is shown): from 04:00 with the SNCF API, or 1 h 30 before departure with the public timetable, whose live feed only lists a train less than an hour before it leaves; on other days, it downloads nothing.</string>
+    <string name="about_privacy_manual">In Settings, you can switch live updates to manual: nothing is then downloaded until you tap “Refresh”. The volume downloaded for live updates is counted on your phone, for the mobile data alert; this counter is not sent anywhere.</string>
+    <string name="about_data">Timetables and live updates come from SNCF open data, published under the ODbL licence and distributed by transport.data.gouv.fr, or from the SNCF API if you chose it.</string>
+    <string name="about_data_indicative">This information is only a guide: at the station, the SNCF displays take precedence.</string>
+    <string name="about_components">Components</string>
+    <string name="about_pdfbox">PDF reading · Apache 2.0 licence</string>
+    <string name="about_zxing">barcode and QR code reading · Apache 2.0 licence</string>
+    <string name="about_androidx_name">AndroidX, Jetpack Compose and Kotlin</string>
+    <string name="about_androidx">interface · Apache 2.0 licence</string>
+    <string name="about_outfit_name">Outfit font</string>
+    <string name="about_outfit">SIL Open Font License 1.1</string>
+    <string name="about_unofficial">The French Tchou is not an official app: it is neither published nor endorsed by SNCF.</string>
 </resources>

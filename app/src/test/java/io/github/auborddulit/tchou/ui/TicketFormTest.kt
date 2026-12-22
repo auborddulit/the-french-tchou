@@ -39,7 +39,7 @@ class TicketFormTest {
         assertEquals("billet.pdf", t.pdfFile)
         val back = TicketForm.from(t)
         assertEquals("08/12/2026", back.date)
-        assertEquals("14h05", back.departureTime)
+        assertEquals("14:05", back.departureTime)
     }
 
     @Test
@@ -56,15 +56,13 @@ class TicketFormTest {
         val rouvert = TicketForm.from(saisi.toTicket(base))
         assertEquals("Ville A", rouvert.from)
         assertEquals("08/12/2026", rouvert.date)
-        assertEquals("14h05", rouvert.departureTime)
+        assertEquals("14:05", rouvert.departureTime)
         assertEquals("ZZ99ZZ", rouvert.reference)
         assertEquals("billet.pdf", saisi.toTicket(base).pdfFile)
     }
 
     @Test
-    fun signalementSansEnvoiNiBillet() {
+    fun adresseDuSignalement() {
         assertEquals("https://github.com/auborddulit/the-french-tchou/issues/new/choose", FormatReport.URL)
-        assertTrue(FormatReport.ADVICE.contains("Ne joins jamais"))
-        assertTrue(FormatReport.ADVICE.contains("Rien n'est envoyé"))
     }
 }

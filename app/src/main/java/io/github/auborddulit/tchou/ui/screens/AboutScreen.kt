@@ -17,10 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.auborddulit.tchou.BuildConfig
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.ui.FormatReport
 import io.github.auborddulit.kit.Carte
 import io.github.auborddulit.kit.EnTeteSecondaire
@@ -28,15 +30,16 @@ import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.LigneReglage
 import io.github.auborddulit.kit.Separateur
 import io.github.auborddulit.kit.TitreSection
+import io.github.auborddulit.kit.base.R as KitR
 
 private const val SOURCE_URL = "https://github.com/auborddulit/the-french-tchou"
-private const val LICENCE_URL = "https://www.gnu.org/licenses/gpl-3.0.fr.html"
 private const val OPEN_DATA_URL = "https://transport.data.gouv.fr"
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val c = Kit.couleurs
+    val licenceUrl = stringResource(R.string.about_licence_url)
     val open: (String) -> Unit = { url ->
         // Pas de navigateur installé : on ne fait rien plutôt que de planter.
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -46,78 +49,59 @@ fun AboutScreen(onBack: () -> Unit) {
         Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        EnTeteSecondaire("À propos", onRetour = onBack)
+        EnTeteSecondaire(stringResource(KitR.string.kit_a_propos), onRetour = onBack)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
             Carte {
                 Text("The French Tchou", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte)
                 Text(
-                    "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME, "${BuildConfig.VERSION_CODE}"),
                     fontSize = 14.sp, color = c.texteSecondaire,
                 )
-                Paragraph("Tes billets de train SNCF dans ta poche : le code à présenter au contrôle, les arrêts et le temps réel.")
+                Paragraph(stringResource(R.string.about_summary))
             }
 
-            TitreSection("Logiciel libre")
+            TitreSection(stringResource(R.string.about_free))
             Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Paragraph(
-                        "The French Tchou est un logiciel libre, distribué sous la licence GNU GPL version 3 : " +
-                            "tu peux l'utiliser, l'étudier, le modifier et le redistribuer. Il est fourni sans aucune garantie.",
-                    )
+                    Paragraph(stringResource(R.string.about_free_text))
                 }
                 Separateur()
-                AboutLink("Code source") { open(SOURCE_URL) }
+                AboutLink(stringResource(KitR.string.kit_code_source)) { open(SOURCE_URL) }
                 Separateur()
-                AboutLink(FormatReport.LINK_LABEL) { open(FormatReport.URL) }
+                AboutLink(stringResource(R.string.import_report)) { open(FormatReport.URL) }
                 Separateur()
-                AboutLink("Texte de la licence GPL-3.0") { open(LICENCE_URL) }
+                AboutLink(stringResource(R.string.about_licence_text)) { open(licenceUrl) }
             }
 
-            TitreSection("Vie privée")
+            TitreSection(stringResource(R.string.about_privacy))
             Carte {
-                Paragraph("Pas de compte, pas de publicité, pas de mesure d'audience, aucun service Google.")
-                Paragraph(
-                    "Tes billets restent sur ce téléphone : ils ne sont envoyés nulle part, et ils sont exclus des sauvegardes " +
-                        "dans le nuage d'Android. Seule la sauvegarde que tu exportes toi-même depuis les réglages les contient.",
-                )
-                Paragraph(
-                    "L'appli ne se connecte à Internet que pour les horaires : elle télécharge les horaires publics de la SNCF, " +
-                        "ou, si tu as saisi une clé, interroge l'API SNCF avec le numéro et la date de tes trains et les gares consultées. " +
-                        "Le jour d'un voyage, l'écran d'accueil actualise aussi le retard de ce train (au plus toutes les 2 minutes, tant qu'il est affiché) : " +
-                        "à partir de 4 h avec l'API SNCF, 1 h 30 avant le départ avec les horaires publics, dont le flux ne contient un train qu'à moins d'une heure de son départ ; " +
-                        "les autres jours, il ne télécharge rien.",
-                )
-                Paragraph(
-                    "Dans Réglages, tu peux passer le temps réel en actualisation manuelle : rien n'est alors téléchargé sans ton appui " +
-                        "sur « Actualiser ». Le volume téléchargé pour le temps réel est compté sur le téléphone, pour l'alerte données mobiles ; " +
-                        "ce compteur n'est envoyé nulle part.",
-                )
+                Paragraph(stringResource(R.string.about_privacy_none))
+                Paragraph(stringResource(R.string.about_privacy_tickets))
+                Paragraph(stringResource(R.string.about_privacy_network))
+                Paragraph(stringResource(R.string.about_privacy_manual))
             }
 
-            TitreSection("Horaires et temps réel")
+            TitreSection(stringResource(R.string.settings_realtime))
             Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Paragraph(
-                        "Les horaires et le temps réel viennent des données ouvertes de la SNCF, publiées sous licence ODbL " +
-                            "et diffusées par transport.data.gouv.fr, ou de l'API SNCF si tu l'as choisie.",
-                    )
-                    Paragraph("Ces informations sont données à titre indicatif : en gare, l'affichage de la SNCF fait foi.")
+                    Paragraph(stringResource(R.string.about_data))
+                    Paragraph(stringResource(R.string.about_data_indicative))
                 }
                 Separateur()
                 AboutLink("transport.data.gouv.fr") { open(OPEN_DATA_URL) }
             }
 
-            TitreSection("Composants")
+            TitreSection(stringResource(R.string.about_components))
             Carte {
-                Component("PdfBox-Android", "lecture des PDF · licence Apache 2.0")
-                Component("ZXing", "lecture des codes-barres et QR codes · licence Apache 2.0")
-                Component("AndroidX, Jetpack Compose et Kotlin", "interface · licence Apache 2.0")
-                Component("Police Outfit", "SIL Open Font License 1.1")
+                Component("PdfBox-Android", stringResource(R.string.about_pdfbox))
+                Component("ZXing", stringResource(R.string.about_zxing))
+                Component(stringResource(R.string.about_androidx_name), stringResource(R.string.about_androidx))
+                Component(stringResource(R.string.about_outfit_name), stringResource(R.string.about_outfit))
             }
 
             Text(
-                "The French Tchou n'est pas une appli officielle : elle n'est ni éditée ni approuvée par la SNCF.",
+                stringResource(R.string.about_unofficial),
                 fontSize = 12.sp, lineHeight = 18.sp, color = c.texteSecondaire,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 24.dp),
             )

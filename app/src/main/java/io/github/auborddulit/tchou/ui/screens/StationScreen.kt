@@ -40,12 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.FavoriteStation
 import io.github.auborddulit.tchou.data.Ticket
@@ -57,10 +59,11 @@ import io.github.auborddulit.kit.Selecteur
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import io.github.auborddulit.tchou.data.RealtimeMode
+import io.github.auborddulit.tchou.data.Problem
+import io.github.auborddulit.tchou.data.problem
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
-import java.time.format.DateTimeFormatter
-
-private val HM = DateTimeFormatter.ofPattern("HH'h'mm")
+import io.github.auborddulit.tchou.ui.modeLabel
+import io.github.auborddulit.tchou.ui.text
 
 /**
  * Tableau des départs et arrivées d'une gare (open data ou API SNCF, selon la gare et les réglages).
@@ -77,7 +80,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
     var arrivals by rememberSaveable { mutableStateOf(false) }
     var count by rememberSaveable { mutableIntStateOf(20) }
     var rows by remember { mutableStateOf<List<BoardRow>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Problem?>(null) }
     var loading by remember { mutableStateOf(false) }
     var updatedAt by remember { mutableStateOf<LocalDateTime?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -105,8 +108,8 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
         } catch (e: Exception) {
             error = when (e) {
                 is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
-                    "Pas de réseau : le tableau n'est pas disponible."
-                else -> e.message ?: "Le tableau n'a pas pu être chargé."
+                    Problem.BoardOffline
+                else -> e.problem(Problem.BoardFailed)
             }
         } finally {
             loading = false
@@ -117,14 +120,14 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
 
     Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()) {
         EnTeteSecondaire(stationName, onRetour = onBack) {
-            IconButton(onClick = { asked = true; reload++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = c.texte) }
+            IconButton(onClick = { asked = true; reload++ }) { Icon(Icons.Filled.Refresh, stringResource(R.string.refresh), tint = c.texte) }
             IconButton(
                 onClick = { ctx.app.settings.toggleFavorite(FavoriteStation(stationId, stationName)) },
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(c.carte),
             ) {
                 Icon(
                     if (fav) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (fav) "Retirer des gares favorites" else "Ajouter aux gares favorites",
+                    contentDescription = stringResource(if (fav) R.string.station_favorite_remove else R.string.station_favorite_add),
                     tint = if (fav) c.accent else c.texteSecondaire,
                 )
             }
@@ -135,7 +138,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(if (error == null) c.accent else c.texteSecondaire))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (openData) "Horaires open data" else "En direct", fontSize = 12.sp, color = c.texteSecondaire)
+                    Text(stringResource(if (openData) R.string.station_open_data else R.string.station_live), fontSize = 12.sp, color = c.texteSecondaire)
                 }
                 ManualRefreshRow(
                     at = if (openData) feedAt else updatedAt,
@@ -148,17 +151,17 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 Spacer(Modifier.width(6.dp))
                 Text(
                     when {
-                        loading -> "Chargement…"
-                        updatedAt != null && openData -> "Horaires open data · retards mis à jour à ${updatedAt!!.format(HM)}"
-                        updatedAt != null -> "En direct · mis à jour à ${updatedAt!!.format(HM)}"
-                        else -> if (openData) "Horaires open data" else "En direct"
+                        loading -> stringResource(R.string.station_loading)
+                        updatedAt != null && openData -> stringResource(R.string.station_open_data_updated, Ticket.formatTime(updatedAt!!.toLocalTime()))
+                        updatedAt != null -> stringResource(R.string.station_live_updated, Ticket.formatTime(updatedAt!!.toLocalTime()))
+                        else -> stringResource(if (openData) R.string.station_open_data else R.string.station_live)
                     },
                     fontSize = 12.sp, color = c.texteSecondaire,
                 )
             }
 
             Selecteur(
-                options = listOf(false to "Départs", true to "Arrivées"),
+                options = listOf(false to stringResource(R.string.station_departures), true to stringResource(R.string.station_arrivals)),
                 choisi = arrivals, onChoix = { arrivals = it; count = 20 },
             )
 
@@ -166,22 +169,22 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("HEURE", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.width(58.dp))
-                Text(if (arrivals) "PROVENANCE" else "DESTINATION", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.weight(1f))
-                Text("VOIE", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.station_time), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.width(58.dp))
+                Text(stringResource(if (arrivals) R.string.station_from else R.string.station_to), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.station_platform), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire, modifier = Modifier.width(48.dp), textAlign = TextAlign.Center)
             }
 
             val list = rows
             when {
                 error != null && list == null -> Text(
-                    error!!, color = c.texte, fontSize = 15.sp, textAlign = TextAlign.Center,
+                    ctx.text(error!!), color = c.texte, fontSize = 15.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                 )
                 list == null -> Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = c.accent)
                 }
                 list.isEmpty() -> Text(
-                    if (arrivals) "Aucune arrivée prévue pour l'instant." else "Aucun départ prévu pour l'instant.",
+                    stringResource(if (arrivals) R.string.station_no_arrivals else R.string.station_no_departures),
                     color = c.texteSecondaire, fontSize = 15.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                 )
@@ -193,15 +196,14 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
                     items(list) { row -> BoardLine(row, mine = row.number in myNumbers) }
                     item {
                         BoutonSecondaire(
-                            "Afficher plus de trains",
+                            stringResource(R.string.station_more),
                             onClick = { scope.launch { count += 20 } },
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                     item {
                         Text(
-                            if (openData) "Les voies ne sont pas publiées en open data : regarde les écrans en gare."
-                            else "La voie s'affiche quand la SNCF la publie.",
+                            stringResource(if (openData) R.string.station_no_platforms else R.string.station_platform_help),
                             fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         )
@@ -214,6 +216,7 @@ fun StationScreen(stationId: String, stationName: String, from: LocalDateTime?, 
 
 @Composable
 private fun BoardLine(r: BoardRow, mine: Boolean) {
+    val ctx = LocalContext.current
     val c = Kit.couleurs
     val warn = c.erreur
     val shape = RoundedCornerShape(16.dp)
@@ -227,13 +230,13 @@ private fun BoardLine(r: BoardRow, mine: Boolean) {
     ) {
         Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                r.planned.format(HM), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.texte,
+                Ticket.formatTime(r.planned.toLocalTime()), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.texte,
                 textDecoration = if (r.cancelled) TextDecoration.LineThrough else null,
             )
             val status = when {
-                r.cancelled -> "supprimé"
-                r.delayMinutes > 0 -> "+${r.delayMinutes} min"
-                else -> "à l'heure"
+                r.cancelled -> stringResource(R.string.station_cancelled)
+                r.delayMinutes > 0 -> stringResource(R.string.delay_minutes, "${r.delayMinutes}")
+                else -> stringResource(R.string.station_on_time)
             }
             Text(
                 status, fontSize = 12.sp,
@@ -244,9 +247,9 @@ private fun BoardLine(r: BoardRow, mine: Boolean) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(r.place.ifBlank { "—" }, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte, lineHeight = 20.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(listOf(r.mode, r.number).filter { it.isNotBlank() }.joinToString(" "), fontSize = 13.sp, color = c.texteSecondaire)
+                Text(listOf(ctx.modeLabel(r.mode), r.number).filter { it.isNotBlank() }.joinToString(" "), fontSize = 13.sp, color = c.texteSecondaire)
                 if (mine) Text(
-                    "Ton train", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux,
+                    stringResource(R.string.station_my_train), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accentDoux).padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }

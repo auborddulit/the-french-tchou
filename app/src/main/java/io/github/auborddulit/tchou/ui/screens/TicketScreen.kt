@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
 import io.github.auborddulit.tchou.data.LiveTrip
 import io.github.auborddulit.tchou.data.PadpermiLink
@@ -70,7 +72,6 @@ import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.journeyOf
-import io.github.auborddulit.tchou.data.travellerLabel
 import io.github.auborddulit.tchou.data.travellersOf
 import io.github.auborddulit.tchou.ui.TravellerSwitch
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,13 +86,15 @@ import io.github.auborddulit.kit.BoutonSecondaire
 import io.github.auborddulit.kit.Carte
 import io.github.auborddulit.kit.EnTeteSecondaire
 import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.kit.base.R as KitR
 import io.github.auborddulit.tchou.ui.PastilleIcone
+import io.github.auborddulit.tchou.ui.dateFormat
+import io.github.auborddulit.tchou.ui.seatDetails
+import io.github.auborddulit.tchou.ui.text
+import io.github.auborddulit.tchou.ui.textLocale
+import io.github.auborddulit.tchou.ui.travellerLabel
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH)
 
 @Composable
 fun TicketScreen(
@@ -125,12 +128,12 @@ fun TicketScreen(
         Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        EnTeteSecondaire("Billet", onRetour = onBack) {
+        EnTeteSecondaire(stringResource(R.string.ticket_title), onRetour = onBack) {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'options", tint = c.texte) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(KitR.string.kit_plus_d_options), tint = c.texte) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(t.id) })
-                    DropdownMenuItem(text = { Text("Supprimer") }, onClick = { menu = false; confirmDelete = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ticket_edit)) }, onClick = { menu = false; onEdit(t.id) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; confirmDelete = true })
                 }
             }
         }
@@ -145,10 +148,10 @@ fun TicketScreen(
                     modifier = Modifier.semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(
-                        travellerLabel(t, index), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
+                        ctx.travellerLabel(t, index), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text("Billet ${index + 1} sur ${travellers.size}", fontSize = 13.sp, color = c.texteSecondaire)
+                    Text(stringResource(R.string.ticket_number_of, "${index + 1}", "${travellers.size}"), fontSize = 13.sp, color = c.texteSecondaire)
                 }
             }
 
@@ -157,7 +160,7 @@ fun TicketScreen(
                     PastilleIcone(t.title, Icons.Outlined.Train)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        t.localDate?.format(LONG_DATE)?.replaceFirstChar { it.titlecase(Locale.FRENCH) } ?: "",
+                        t.localDate?.format(ctx.dateFormat("EEEE d MMMM yyyy"))?.replaceFirstChar { it.titlecase(ctx.textLocale) } ?: "",
                         fontSize = 13.sp, color = c.texteSecondaire,
                     )
                 }
@@ -180,12 +183,12 @@ fun TicketScreen(
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.separateur))
                 val cells = buildList {
-                    if (t.coach.isNotBlank()) add("Voiture" to t.coach)
-                    if (t.seat.isNotBlank()) add("Place" to t.seat)
-                    if (t.travelClass.isNotBlank()) add("Classe" to t.travelClass)
-                    if (t.passenger.isNotBlank()) add("Passager" to t.passenger)
-                    if (t.reference.isNotBlank()) add("Référence" to t.reference)
-                    if (t.price.isNotBlank()) add("Prix" to t.price)
+                    if (t.coach.isNotBlank()) add(stringResource(R.string.coach) to t.coach)
+                    if (t.seat.isNotBlank()) add(stringResource(R.string.seat) to t.seat)
+                    if (t.travelClass.isNotBlank()) add(stringResource(R.string.travel_class) to t.travelClass)
+                    if (t.passenger.isNotBlank()) add(stringResource(R.string.passenger) to t.passenger)
+                    if (t.reference.isNotBlank()) add(stringResource(R.string.reference) to t.reference)
+                    if (t.price.isNotBlank()) add(stringResource(R.string.price) to t.price)
                 }
                 cells.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,9 +208,9 @@ fun TicketScreen(
                         else Icon(Icons.Outlined.QrCode2, null, tint = c.texteAttenue, modifier = Modifier.size(40.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Afficher pour le contrôle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
+                        Text(stringResource(R.string.ticket_show_control), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.texte)
                         Text(
-                            if (codeBitmap != null) "Code en plein écran, luminosité au maximum" else "Aucun code trouvé dans le PDF",
+                            stringResource(if (codeBitmap != null) R.string.ticket_code_help else R.string.ticket_no_code),
                             fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
                         )
                     }
@@ -244,7 +247,7 @@ fun TicketScreen(
                     scope.launch {
                         val info = runCatching { ctx.app.trains.realtime(t, asked = true) }.getOrNull()
                         if (info != null) realtime = info
-                        else Toast.makeText(ctx, "Temps réel indisponible (réseau ?)", Toast.LENGTH_SHORT).show()
+                        else Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
                         refreshing = false
                     }
                 } else null
@@ -263,7 +266,7 @@ fun TicketScreen(
 
             val journey = remember(t, tickets) { journeyOf(t, tickets) }
             BoutonSecondaire(
-                if (journey.size > 1) "Ajouter le voyage au calendrier" else "Ajouter au calendrier",
+                stringResource(if (journey.size > 1) R.string.ticket_add_trip_calendar else R.string.ticket_add_calendar),
                 onClick = { addToCalendar(ctx, journey) }, icone = Icons.Outlined.CalendarMonth,
             )
             // Padpermi : seulement s'il est installé, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
@@ -277,10 +280,10 @@ fun TicketScreen(
                     LiveTrip.of(leg, info)
                 }
             }
-            padpermiActions.forEach { a -> BoutonSecondaire(a.label, onClick = { openPadpermi(ctx, a.link) }) }
+            padpermiActions.forEach { a -> BoutonSecondaire(ctx.text(a.kind), onClick = { openPadpermi(ctx, a.link) }) }
             if (padpermiActions.isNotEmpty()) {
                 Text(
-                    "Ouvre Padpermi avec la gare et l'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.",
+                    stringResource(R.string.ticket_padpermi_help),
                     fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
                 )
             }
@@ -289,7 +292,7 @@ fun TicketScreen(
                 TextButton(onClick = { openPdf(ctx, t) }, modifier = Modifier.fillMaxWidth().height(44.dp)) {
                     Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = c.texteAccentDoux)
                     Spacer(Modifier.size(8.dp))
-                    Text("Ouvrir le PDF d'origine", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
+                    Text(stringResource(R.string.open_original_pdf), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
                 }
             }
             Row(
@@ -298,7 +301,7 @@ fun TicketScreen(
             ) {
                 Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.texteSecondaire)
                 Spacer(Modifier.size(8.dp))
-                Text("Enregistré sur le téléphone · disponible hors ligne", fontSize = 13.sp, color = c.texteSecondaire)
+                Text(stringResource(R.string.ticket_saved_offline), fontSize = 13.sp, color = c.texteSecondaire)
             }
         }
     }
@@ -306,8 +309,8 @@ fun TicketScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Supprimer ce billet ?") },
-            text = { Text("Le billet et son PDF seront effacés du téléphone.") },
+            title = { Text(stringResource(R.string.ticket_delete_title)) },
+            text = { Text(stringResource(R.string.ticket_delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -318,14 +321,12 @@ fun TicketScreen(
                         repo.delete(t.id)
                         if (other == null) onBack()
                     }
-                }) { Text("Supprimer") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
-
-private val CAL_DAY = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.FRENCH)
 
 /**
  * Un seul événement pour tout le voyage (correspondances comprises), comme le fichier
@@ -340,27 +341,22 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     val total = first.departure?.let { d -> last.arrival?.let { a -> java.time.Duration.between(d, a) } }
 
     val description = buildString {
-        appendLine("Ton voyage")
+        appendLine(ctx.getString(R.string.calendar_heading))
         appendLine("${first.from} → ${last.to}")
-        first.departure?.let { appendLine("Départ le ${it.format(CAL_DAY)}, ${Ticket.formatTime(first.depTime)}") }
-        appendLine("Arrivée à ${Ticket.formatTime(last.arrTime)}")
-        total?.let { if (!it.isNegative) appendLine("Durée : ${it.pretty()}") }
+        first.departure?.let { appendLine(ctx.getString(R.string.calendar_departure, it.format(ctx.dateFormat("EEEE d MMM")), Ticket.formatTime(first.depTime))) }
+        appendLine(ctx.getString(R.string.calendar_arrival, Ticket.formatTime(last.arrTime)))
+        total?.let { if (!it.isNegative) appendLine(ctx.getString(R.string.calendar_duration, it.pretty())) }
         appendLine()
         journey.forEachIndexed { i, leg ->
-            if (i > 0) connectionWait(journey[i - 1], leg)?.let { appendLine("Correspondance à ${leg.from} : ${it.pretty()}") }
+            if (i > 0) connectionWait(journey[i - 1], leg)?.let { appendLine(ctx.getString(R.string.calendar_connection, leg.from, it.pretty())) }
             appendLine("${leg.title} · ${Ticket.formatTime(leg.depTime)} ${leg.from} → ${Ticket.formatTime(leg.arrTime)} ${leg.to}")
-            val seat = buildList {
-                if (leg.coach.isNotBlank()) add("Voiture ${leg.coach}")
-                if (leg.seat.isNotBlank()) add("Place ${leg.seat}")
-                if (leg.coach.isBlank() && leg.seat.isBlank() && leg.travelClass.isNotBlank()) add("Classe ${leg.travelClass}")
-            }
+            val seat = ctx.seatDetails(leg)
             if (seat.isNotEmpty()) appendLine("    " + seat.joinToString(" - "))
         }
         val refs = journey.map { it.reference }.filter { it.isNotBlank() }.distinct()
         if (refs.isNotEmpty()) {
             appendLine()
-            append(if (refs.size > 1) "Références : " else "Référence : ")
-            append(refs.joinToString(", "))
+            append(ctx.resources.getQuantityString(R.plurals.calendar_references, refs.size, refs.joinToString(", ")))
         }
     }.trim()
 
@@ -378,7 +374,7 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     try {
         ctx.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(ctx, "Aucune appli de calendrier trouvée.", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, R.string.ticket_no_calendar_app, Toast.LENGTH_LONG).show()
     }
 }
 
@@ -401,8 +397,8 @@ private fun openPdf(ctx: Context, t: Ticket) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
-        ctx.startActivity(Intent.createChooser(intent, "Ouvrir le billet avec…"))
+        ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.ticket_open_with)))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(ctx, "Aucune appli pour lire les PDF.", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, R.string.ticket_no_pdf_app, Toast.LENGTH_LONG).show()
     }
 }

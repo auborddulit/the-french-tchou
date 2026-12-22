@@ -11,15 +11,6 @@ sealed interface TripHighlight {
     /** Du départ à l'arrivée. */
     data object InProgress : TripHighlight
 
-    /** Texte de l'étiquette. */
-    val label: String get() = when (this) {
-        is Countdown -> when {
-            minutes <= 0 -> "Départ imminent"
-            else -> "Départ dans $minutes min"
-        }
-        InProgress -> "En cours"
-    }
-
     companion object {
         /** Combien de temps avant le départ la carte est mise en avant. */
         val ADVANCE: Duration = Duration.ofHours(1)

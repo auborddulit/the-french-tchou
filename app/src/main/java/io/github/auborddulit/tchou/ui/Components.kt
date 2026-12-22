@@ -27,12 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.auborddulit.kit.Kit
+import io.github.auborddulit.tchou.R
+import io.github.auborddulit.tchou.data.RealtimeAge
 
 // Le thème, les couleurs et les composants communs viennent du kit graphisme (kit-graphisme-app/).
 // Ici, seulement ce qui est propre à Tchou, avec les couleurs du kit.
@@ -136,11 +140,11 @@ fun TravellerSwitch(
     val c = Kit.couleurs
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp).clip(CircleShape).background(c.carte)) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Passager précédent", tint = c.texte)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_passenger), tint = c.texte)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = content)
         IconButton(onClick = onNext, modifier = Modifier.size(48.dp).clip(CircleShape).background(c.carte)) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Passager suivant", tint = c.texte)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_passenger), tint = c.texte)
         }
     }
 }
@@ -154,11 +158,11 @@ fun ManualRefreshRow(at: java.time.LocalDateTime?, refreshing: Boolean, onRefres
     val c = Kit.couleurs
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            io.github.auborddulit.tchou.data.realtimeAtLabel(at, java.time.LocalDateTime.now(io.github.auborddulit.tchou.data.Ticket.ZONE)),
+            LocalContext.current.text(RealtimeAge.of(at, java.time.LocalDateTime.now(io.github.auborddulit.tchou.data.Ticket.ZONE))),
             fontSize = 13.sp, color = c.texteSecondaire, modifier = Modifier.weight(1f),
         )
         androidx.compose.material3.TextButton(onClick = onRefresh, enabled = !refreshing) {
-            Text(if (refreshing) "Actualisation…" else "Actualiser", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
+            Text(stringResource(if (refreshing) R.string.refreshing else R.string.refresh), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
         }
     }
 }

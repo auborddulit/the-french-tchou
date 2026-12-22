@@ -18,8 +18,11 @@ object PadpermiLink {
 
     private val HEURE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 
-    /** Un lien à envoyer, avec le texte du bouton. */
-    data class Action(val label: String, val link: String)
+    /** Ce que propose un bouton : rejoindre la gare de départ, ou continuer après l'arrivée. */
+    enum class Kind { JOIN, CONTINUE }
+
+    /** Un bouton, avec le lien à envoyer. */
+    data class Action(val kind: Kind, val link: String)
 
     fun link(station: String, time: LocalDateTime, arrive: Boolean): String =
         "padpermi://itineraire?gare=${enc(station)}&heure=${time.format(HEURE)}&sens=${if (arrive) "arriver" else "partir"}"
@@ -38,12 +41,12 @@ object PadpermiLink {
         val out = mutableListOf<Action>()
         val dep = first.departure
         if (first.depTime != null && dep != null && first.from.isNotBlank() && now.isBefore(dep)) {
-            out += Action("Rejoindre la gare de départ", link(officialName(first, first.from, false), dep.minus(MARGIN), arrive = true))
+            out += Action(Kind.JOIN, link(officialName(first, first.from, false), dep.minus(MARGIN), arrive = true))
         }
         val lastLive = live(last)
         val arr = lastLive?.arrival ?: last.arrival
         if (arr != null && last.to.isNotBlank() && !last.isPast(now, lastLive)) {
-            out += Action("Continuer après l'arrivée", link(officialName(last, last.to, true), arr, arrive = false))
+            out += Action(Kind.CONTINUE, link(officialName(last, last.to, true), arr, arrive = false))
         }
         return out
     }

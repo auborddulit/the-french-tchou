@@ -60,10 +60,10 @@ object AnciensChoix {
 }
 
 /** D'où viennent les arrêts, le temps réel et les tableaux des gares. */
-enum class DataSource(val label: String) { OPEN_DATA("Open data"), API("API SNCF") }
+enum class DataSource { OPEN_DATA, API }
 
 /** Actualisation du temps réel : automatique (par défaut) ou seulement sur appui. */
-enum class RealtimeMode(val label: String) { AUTO("Automatique"), MANUAL("Manuelle") }
+enum class RealtimeMode { AUTO, MANUAL }
 
 /** Une gare mise en favori (identifiant SNCF + nom affiché). */
 @Serializable

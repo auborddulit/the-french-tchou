@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,10 +56,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.Problem
 import io.github.auborddulit.tchou.ui.FormatReport
 import io.github.auborddulit.tchou.ui.ImportState
 import io.github.auborddulit.tchou.ui.TicketForm
+import io.github.auborddulit.tchou.ui.text
 import io.github.auborddulit.kit.BoutonPrincipal
 import io.github.auborddulit.kit.BoutonSecondaire
 import io.github.auborddulit.kit.EnTeteSecondaire
@@ -78,10 +83,10 @@ fun ImportScreen(onDone: (String?) -> Unit) {
 
     Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding().imePadding()) {
         val ready = state as? ImportState.Ready
-        EnTeteSecondaire("Nouveau billet", onRetour = { session.cancel() }) {
+        EnTeteSecondaire(stringResource(R.string.import_title), onRetour = { session.cancel() }) {
             if (ready != null && ready.items.size > 1) {
                 Text(
-                    "${ready.index + 1} sur ${ready.items.size}",
+                    stringResource(R.string.import_index, "${ready.index + 1}", "${ready.items.size}"),
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texteSecondaire,
                     modifier = Modifier.padding(end = 12.dp),
                 )
@@ -114,7 +119,7 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                     CircularProgressIndicator(color = c.accent)
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        if (s.total > 1) "Lecture du billet ${s.current} sur ${s.total}…" else "Lecture du billet…",
+                        if (s.total > 1) stringResource(R.string.import_reading_index, "${s.current}", "${s.total}") else stringResource(R.string.import_reading),
                         color = c.texte, fontSize = 16.sp,
                     )
                     s.name?.let { Text(it, color = c.texteSecondaire, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -125,8 +130,12 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 ) {
                     Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(48.dp), tint = c.texteSecondaire)
-                    Text(s.message, color = c.texte, fontSize = 16.sp, textAlign = TextAlign.Center)
-                    BoutonSecondaire("Retour", onClick = { session.acknowledge(); onDone(null) })
+                    val why = s.problem?.let { ctx.text(it) }
+                    val message =
+                        if (s.total == 1) why ?: ctx.text(Problem.ImportFailed)
+                        else pluralStringResource(R.plurals.problem_no_file_read, s.total, "${s.total}") + "\n" + why.orEmpty()
+                    Text(message, color = c.texte, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    BoutonSecondaire(stringResource(R.string.import_back), onClick = { session.acknowledge(); onDone(null) })
                 }
 
                 is ImportState.Ready -> {
@@ -138,7 +147,7 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                     ) {
                         if (s.failedFiles.isNotEmpty() && s.index == 0) {
                             Text(
-                                "Illisible, ignoré : " + s.failedFiles.joinToString(", "),
+                                stringResource(R.string.import_unreadable, s.failedFiles.joinToString(", ")),
                                 fontSize = 13.sp, color = c.texteSecondaire,
                             )
                         }
@@ -153,11 +162,11 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                             ) { Icon(Icons.Filled.Check, null, tint = c.surAccent) }
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    if (draft.parsed.departureTime.isNotEmpty()) "Billet lu automatiquement" else "Billet à compléter",
+                                    stringResource(if (draft.parsed.departureTime.isNotEmpty()) R.string.import_read else R.string.import_to_complete),
                                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux,
                                 )
                                 Text(
-                                    listOf(item.fileName, if (draft.barcodePng != null) "code trouvé" else "aucun code trouvé")
+                                    listOf(item.fileName, stringResource(if (draft.barcodePng != null) R.string.import_code_found else R.string.import_code_missing))
                                         .joinToString(" · "),
                                     fontSize = 13.sp, color = c.texte, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
@@ -167,12 +176,12 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.carte).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(FormatReport.ADVICE, fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp)
+                            Text(stringResource(R.string.import_report_advice), fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp)
                             TextButton(onClick = {
                                 // Pas de navigateur installé : on ne fait rien plutôt que de planter.
                                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FormatReport.URL))) }
                             }) {
-                                Text(FormatReport.LINK_LABEL, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
+                                Text(stringResource(R.string.import_report), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.texteAccentDoux)
                             }
                         }
                         val preview = remember(draft.barcodePng) {
@@ -184,24 +193,24 @@ fun ImportScreen(onDone: (String?) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(FondDuCode).padding(4.dp)) {
-                                Image(preview, "Code trouvé dans le PDF", Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
+                                Image(preview, stringResource(R.string.import_code_image), Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
                             }
                             Text(
-                                "Voici le code qui sera affiché au contrôle. Vérifie que c'est bien celui du billet.",
+                                stringResource(R.string.import_code_check),
                                 fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp, modifier = Modifier.weight(1f),
                             )
                         }
-                        Text("Vérifie les infos, tout reste modifiable.", fontSize = 13.sp, color = c.texteSecondaire)
+                        Text(stringResource(R.string.import_check), fontSize = 13.sp, color = c.texteSecondaire)
                         TicketFormFields(s.forms[s.index]) { session.updateForm(it) }
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BoutonSecondaire(
-                            if (s.items.size > 1) "Passer ce billet" else "Annuler",
+                            stringResource(if (s.items.size > 1) R.string.import_skip else R.string.cancel),
                             onClick = { if (s.items.size > 1) session.skip() else session.cancel() },
                             modifier = Modifier.weight(1f),
                         )
                         BoutonPrincipal(
-                            if (s.isLast) "Enregistrer" else "Enregistrer · suivant",
+                            stringResource(if (s.isLast) R.string.save else R.string.import_save_next),
                             actif = !saving && s.forms[s.index].valid,
                             onClick = {
                                 saving = true
@@ -223,30 +232,30 @@ fun ImportScreen(onDone: (String?) -> Unit) {
 fun TicketFormFields(form: TicketForm, onChange: (TicketForm) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Transporteur", form.operator, Modifier.weight(1f)) { onChange(form.copy(operator = it)) }
-            Field("N° de train", form.trainNumber, Modifier.weight(1f), KeyboardType.Number) { onChange(form.copy(trainNumber = it)) }
+            Field(stringResource(R.string.field_operator), form.operator, Modifier.weight(1f)) { onChange(form.copy(operator = it)) }
+            Field(stringResource(R.string.field_train_number), form.trainNumber, Modifier.weight(1f), KeyboardType.Number) { onChange(form.copy(trainNumber = it)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Date (jj/mm/aaaa)", form.date, Modifier.weight(1f), KeyboardType.Number, error = form.date.isNotBlank() && !form.dateValid) { onChange(form.copy(date = it)) }
-            Field("Classe", form.travelClass, Modifier.weight(1f), KeyboardType.Number) { onChange(form.copy(travelClass = it)) }
+            Field(stringResource(R.string.field_date), form.date, Modifier.weight(1f), KeyboardType.Number, error = form.date.isNotBlank() && !form.dateValid) { onChange(form.copy(date = it)) }
+            Field(stringResource(R.string.travel_class), form.travelClass, Modifier.weight(1f), KeyboardType.Number) { onChange(form.copy(travelClass = it)) }
         }
-        Field("Départ", form.from, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(from = it)) }
+        Field(stringResource(R.string.departure), form.from, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(from = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Heure de départ", form.departureTime, Modifier.weight(1f), error = !form.departureValid) { onChange(form.copy(departureTime = it)) }
-            Field("Heure d'arrivée", form.arrivalTime, Modifier.weight(1f), error = !form.arrivalValid) { onChange(form.copy(arrivalTime = it)) }
+            Field(stringResource(R.string.field_departure_time), form.departureTime, Modifier.weight(1f), error = !form.departureValid) { onChange(form.copy(departureTime = it)) }
+            Field(stringResource(R.string.field_arrival_time), form.arrivalTime, Modifier.weight(1f), error = !form.arrivalValid) { onChange(form.copy(arrivalTime = it)) }
         }
-        Field("Arrivée", form.to, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(to = it)) }
+        Field(stringResource(R.string.arrival), form.to, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(to = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Voiture", form.coach, Modifier.weight(1f)) { onChange(form.copy(coach = it)) }
-            Field("Place", form.seat, Modifier.weight(1f)) { onChange(form.copy(seat = it)) }
+            Field(stringResource(R.string.coach), form.coach, Modifier.weight(1f)) { onChange(form.copy(coach = it)) }
+            Field(stringResource(R.string.seat), form.seat, Modifier.weight(1f)) { onChange(form.copy(seat = it)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field("Référence", form.reference, Modifier.weight(1f)) { onChange(form.copy(reference = it)) }
-            Field("Prix", form.price, Modifier.weight(1f)) { onChange(form.copy(price = it)) }
+            Field(stringResource(R.string.reference), form.reference, Modifier.weight(1f)) { onChange(form.copy(reference = it)) }
+            Field(stringResource(R.string.price), form.price, Modifier.weight(1f)) { onChange(form.copy(price = it)) }
         }
-        Field("Passager", form.passenger, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(passenger = it)) }
+        Field(stringResource(R.string.passenger), form.passenger, Modifier.fillMaxWidth(), capitalize = true) { onChange(form.copy(passenger = it)) }
         if (!form.valid) Text(
-            "Corrige la date ou l'heure en rouge pour pouvoir enregistrer (par exemple 08/12/2026 et 14h05).",
+            stringResource(R.string.field_invalid),
             fontSize = 13.sp, color = Kit.couleurs.erreur,
         )
     }

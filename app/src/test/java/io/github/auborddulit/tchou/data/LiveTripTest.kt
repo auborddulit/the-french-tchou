@@ -158,16 +158,16 @@ class LiveTripTest {
     @Test fun compteAReboursSuitLHeureReelle() {
         val l = LiveTrip.of(t, rt(depTo = "10:20", arrTo = "12:20"))!!
         assertNull(TripHighlight.of(t, at("09:15"), l))
-        assertEquals("Départ dans 45 min", TripHighlight.of(t, at("09:35"), l)?.label)
-        assertEquals("Départ dans 10 min", TripHighlight.of(t, at("10:10"), l)?.label)
+        assertEquals(TripHighlight.Countdown(45), TripHighlight.of(t, at("09:35"), l))
+        assertEquals(TripHighlight.Countdown(10), TripHighlight.of(t, at("10:10"), l))
         // Sans temps réel, la carte garde les horaires du billet.
-        assertEquals("En cours", TripHighlight.of(t, at("10:10"))?.label)
+        assertEquals(TripHighlight.InProgress, TripHighlight.of(t, at("10:10")))
     }
 
     @Test fun enCoursJusquALArriveeReelle() {
         val l = LiveTrip.of(t, rt(depTo = "10:10", arrTo = "12:15"))!!
-        assertEquals("Départ dans 5 min", TripHighlight.of(t, at("10:05"), l)?.label)
-        assertEquals("En cours", TripHighlight.of(t, at("12:10"), l)?.label)
+        assertEquals(TripHighlight.Countdown(5), TripHighlight.of(t, at("10:05"), l))
+        assertEquals(TripHighlight.InProgress, TripHighlight.of(t, at("12:10"), l))
         assertNull(TripHighlight.of(t, at("12:16"), l))
     }
 
