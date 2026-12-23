@@ -319,12 +319,13 @@
     </plurals>
 
     <!-- À propos -->
-    <string name="about_version">Version %1$s</string>
     <string name="whats_new_empty">Le journal des versions n\'a pas pu être lu.</string>
-    <string name="about_summary">Tes billets de train SNCF dans ta poche : le code à présenter au contrôle, les arrêts et le temps réel.</string>
-    <string name="about_free">Logiciel libre</string>
-    <string name="about_free_text">The French Tchou est un logiciel libre, distribué sous la licence GNU GPL version 3 : tu peux l\'utiliser, l\'étudier, le modifier et le redistribuer. Il est fourni sans aucune garantie.</string>
-    <string name="about_licence_text">Texte de la licence GPL-3.0</string>
+    <string name="about_signature">Plus loin, plus vite, plus tchou…</string>
+    <string name="about_net_open_data">Horaires publics de la SNCF</string>
+    <string name="about_net_open_data_detail">Serveur open data de la SNCF et transport.data.gouv.fr · des fichiers publics, les mêmes pour tout le monde. Rien sur toi ni sur tes trains.</string>
+    <string name="about_net_api">API SNCF, si tu as saisi une clé</string>
+    <string name="about_net_api_detail">Le numéro et la date de tes trains, les gares consultées. Jamais ton billet ni ton nom.</string>
+    <string name="about_more">En savoir plus</string>
     <string name="about_licence_url">https://www.gnu.org/licenses/gpl-3.0.fr.html</string>
     <string name="about_privacy">Vie privée</string>
     <string name="about_privacy_none">Pas de compte, pas de publicité, pas de mesure d\'audience, aucun service Google.</string>
@@ -333,12 +334,14 @@
     <string name="about_privacy_manual">Dans Réglages, tu peux passer le temps réel en actualisation manuelle : rien n\'est alors téléchargé sans ton appui sur « Actualiser ». Le volume téléchargé pour le temps réel est compté sur le téléphone, pour l\'alerte données mobiles ; ce compteur n\'est envoyé nulle part.</string>
     <string name="about_data">Les horaires et le temps réel viennent des données ouvertes de la SNCF, publiées sous licence ODbL et diffusées par transport.data.gouv.fr, ou de l\'API SNCF si tu l\'as choisie.</string>
     <string name="about_data_indicative">Ces informations sont données à titre indicatif : en gare, l\'affichage de la SNCF fait foi.</string>
-    <string name="about_components">Composants</string>
     <string name="about_pdfbox">lecture des PDF · licence Apache 2.0</string>
+    <string name="about_bouncy_castle">cryptographie des PDF, apportée par PdfBox-Android · licence MIT</string>
     <string name="about_zxing">lecture des codes-barres et QR codes · licence Apache 2.0</string>
     <string name="about_androidx_name">AndroidX, Jetpack Compose et Kotlin</string>
     <string name="about_androidx">interface · licence Apache 2.0</string>
+    <string name="about_kit_name">Kit graphisme</string>
+    <string name="about_kit">thème, couleurs et composants communs à mes applis · licence MIT</string>
     <string name="about_outfit_name">Police Outfit</string>
     <string name="about_outfit">SIL Open Font License 1.1</string>
-    <string name="about_unofficial">The French Tchou n\'est pas une appli officielle : elle n\'est ni éditée ni approuvée par la SNCF.</string>
+    <string name="about_credits">Horaires : SNCF, licence ODbL. Appli non officielle : ni éditée ni approuvée par la SNCF.</string>
 </resources>

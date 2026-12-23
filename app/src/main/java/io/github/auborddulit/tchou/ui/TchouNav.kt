@@ -22,6 +22,8 @@ import io.github.auborddulit.tchou.ui.screens.AboutScreen
 import io.github.auborddulit.tchou.ui.screens.ControlScreen
 import io.github.auborddulit.tchou.ui.screens.EditScreen
 import io.github.auborddulit.tchou.ui.screens.ImportScreen
+import io.github.auborddulit.tchou.ui.screens.LibrariesScreen
+import io.github.auborddulit.tchou.ui.screens.PrivacyScreen
 import io.github.auborddulit.tchou.ui.screens.SettingsScreen
 import io.github.auborddulit.tchou.ui.screens.StationScreen
 import java.time.LocalDateTime
@@ -36,6 +38,8 @@ object Routes {
     const val SETTINGS = "reglages"
     const val ABOUT = "a-propos"
     const val WHATS_NEW = "quoi-de-neuf"
+    const val PRIVACY = "vie-privee"
+    const val LIBRARIES = "bibliotheques"
     const val TICKET = "billet/{id}"
     const val CONTROL = "controle/{id}"
     const val EDIT = "modifier/{id}"
@@ -99,7 +103,18 @@ fun TchouNav(importRequests: Int, openRequest: OpenRequest? = null) {
                 SettingsScreen(onBack = { nav.popBackStack() }, onAbout = { nav.navigate(Routes.ABOUT) })
             }
             composable(Routes.ABOUT) {
-                AboutScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(Routes.WHATS_NEW) })
+                AboutScreen(
+                    onBack = { nav.popBackStack() },
+                    onWhatsNew = { nav.navigate(Routes.WHATS_NEW) },
+                    onPrivacy = { nav.navigate(Routes.PRIVACY) },
+                    onLibraries = { nav.navigate(Routes.LIBRARIES) },
+                )
+            }
+            composable(Routes.PRIVACY) {
+                PrivacyScreen(onBack = { nav.popBackStack() })
+            }
+            composable(Routes.LIBRARIES) {
+                LibrariesScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.WHATS_NEW) {
                 WhatsNewScreen(onBack = { nav.popBackStack() })

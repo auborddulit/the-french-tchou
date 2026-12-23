@@ -20,7 +20,7 @@ Les nouvelles fonctions passent après la fiabilité.
 
 ## Comment on travaille
 
-- **Un ticket par modification.** Il dit le besoin, le critère d'acceptation et la façon de vérifier.
+- **Toute modification passe par un ticket.** Un ticket par modification. Il dit le besoin, le critère d'acceptation et la façon de vérifier.
 - **Une pull request par ticket**, qui le ferme (`Closes #12`). Le mot-clé reste en anglais : GitHub ne ferme le ticket qu'avec `Closes`, `Fixes` ou `Resolves`. Elle est compilée et testée automatiquement ; elle dit ce qui a été vérifié et ce qui ne l'a pas été.
 - **Le numéro de version augmente tout seul** à chaque fusion (`0.10.N`, donné par la fabrication commune du kit) ; on ne le change plus à la main.
 - **Le journal `CHANGELOG.md` est complété** par toute pull request qui change quelque chose de visible pour l'utilisateur (voir plus bas).
@@ -52,9 +52,43 @@ Le dépôt est public. Un billet contient un nom, une référence de dossier et 
 - Pour signaler un billet mal lu, décris le type de billet (OUIGO, TGV INOUI, TER, Intercités…), où il a été acheté, et ce qui est mal lu.
 - Dans les tests, les noms, références et codes sont remplacés par des données fictives.
 
-## Compiler
+## Compiler soi-même
 
-Voir le [README](README.md#compiler-soi-même). Compilée hors du dépôt officiel, l'appli est une appli d'essai qui s'installe à côté de la vraie.
+Le kit graphisme commun (thème, couleurs, police, composants) est un sous-module Git, dans `kit-graphisme-app/` : il faut le récupérer avec le reste.
+
+```
+git clone --recurse-submodules https://github.com/auborddulit/the-french-tchou.git
+```
+
+Dans un dépôt déjà cloné :
+
+```
+git submodule update --init
+```
+
+Puis :
+
+```
+./gradlew assembleRelease
+```
+
+Il faut un JDK 17 et le SDK Android (API 35).
+
+Compilée hors du dépôt officiel, l'appli est une appli d'essai qui s'installe à côté de la vraie (voir « Signature des APK »).
+
+## Signature des APK
+
+Si les secrets du dépôt contiennent une clé, les APK sont signés avec elle :
+
+| Secret | Contenu |
+|---|---|
+| `TCHOU_KEYSTORE_BASE64` | le fichier `.jks` encodé en base64 |
+| `TCHOU_KEYSTORE_PASSWORD` | le mot de passe du keystore |
+| `TCHOU_KEY_ALIAS` | l'alias de la clé (keystore PKCS12 : même mot de passe que le keystore) |
+
+Sans ces secrets, la compilation du dépôt officiel s'arrête : aucun APK n'est publié sans la clé privée.
+
+Compilée ailleurs (sur ton ordinateur, dans une copie du dépôt), l'appli est signée avec une **clé de développement publique** (`keystore/dev.keystore`) et devient une appli d'essai à part, `io.github.auborddulit.tchou.dev`, qui s'installe à côté de la vraie sans pouvoir la remplacer.
 
 ## Licence
 

@@ -15,6 +15,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Le retard à l'arrivée s'affiche aussi, à côté du retard au départ.
 - Les petits messages sont remplacés par un bandeau en bas de l'écran.
 - Nouvel écran « Quoi de neuf », depuis « À propos ».
+- « À propos » est rangé autrement : ce que l'appli envoie sur Internet, la licence, les bibliothèques.
 
 ### English
 
@@ -26,6 +27,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - The delay on arrival is shown too, next to the delay at departure.
 - Short pop-up messages are replaced by a banner at the bottom of the screen.
 - New “What's new” screen, opened from “About”.
+- “About” is reorganised: what the app sends over the Internet, the licence, the libraries.
 
 ## Versions précédentes · Earlier versions
 
