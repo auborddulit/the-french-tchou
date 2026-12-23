@@ -240,7 +240,7 @@ class TrainService(
      * Accueil : actualise le temps réel des billets dont la fenêtre est ouverte à [now] (voir [LiveTrip.shouldRefresh]).
      * Aucune requête un jour sans voyage. Même cache que l'écran du billet, et même règle : en actualisation
      * manuelle, rien n'est téléchargé sans appui ([asked]). Sans réseau ni information, le dernier temps réel
-     * connu est gardé, sans message (l'affichage l'ignore au-delà de [LiveTrip.MAX_AGE]). Les entrées des billets
+     * connu est gardé, sans message (voir [LiveTrip.shown] : en automatique, l'affichage l'ignore au-delà de [LiveTrip.MAX_AGE]). Les entrées des billets
      * passés sont retirées, sauf un train supprimé. Renvoie false si une actualisation demandée a échoué.
      */
     suspend fun refreshHome(list: List<Ticket>, now: LocalDateTime, asked: Boolean = false): Boolean {

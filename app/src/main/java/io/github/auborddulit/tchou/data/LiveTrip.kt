@@ -68,6 +68,15 @@ data class LiveTrip(
         /** Au-delà, un temps réel n'est plus affiché (le réseau a pu tomber) : la carte revient aux horaires du billet. */
         val MAX_AGE: Duration = Duration.ofMinutes(10)
 
+        /**
+         * Le temps réel que l'accueil affiche à [now], par billet, d'après le dernier temps réel connu ([infos]).
+         * À recalculer quand l'heure avance, même sans nouvelle information. En actualisation automatique,
+         * une information de plus de [MAX_AGE] n'est plus affichée. En actualisation manuelle ([manual]), elle
+         * le reste : l'accueil en donne l'heure (« Temps réel de 15:12 »). Un train supprimé reste affiché dans les deux cas.
+         */
+        fun shown(tickets: List<Ticket>, infos: Map<String, RealtimeInfo>, now: LocalDateTime, manual: Boolean): Map<String, LiveTrip> =
+            tickets.mapNotNull { t -> of(t, infos[t.id], now, maxAge = if (manual) null else MAX_AGE)?.let { t.id to it } }.toMap()
+
         /** Heure de début de l'actualisation les jours de voyage (heure de Paris). */
         val MORNING: LocalTime = LocalTime.of(4, 0)
         private val EARLY_TRAIN: LocalTime = LocalTime.of(5, 0)

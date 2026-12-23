@@ -173,9 +173,10 @@ fun TripsScreen(
         }
     }
     val liveInfo by ctx.app.trains.live.collectAsStateWithLifecycle()
-    val lives = remember(tickets, liveInfo) {
-        tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now)?.let { t.id to it } }.toMap()
-    }
+    val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+    // Recalculé quand l'heure avance : sans réseau, un retard de plus de 10 minutes disparaît (actualisation automatique).
+    val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
+    val lives = remember(tickets, liveInfo, now, manualMode) { LiveTrip.shown(tickets, liveInfo, now, manualMode) }
     // Pour savoir si un train en retard est passé, on garde l'information même ancienne.
     val lastKnown = remember(tickets, liveInfo, now) {
         tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now, maxAge = null)?.let { t.id to it } }.toMap()
@@ -200,7 +201,6 @@ fun TripsScreen(
             )
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                 // Gares favorites (seulement si une source d'horaires est prête).
-                val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
                 val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
                 if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
                     Row(
@@ -230,7 +230,7 @@ fun TripsScreen(
                 // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
                 // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
                 val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
-                if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
+                if (!showPast && manualMode && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
                     val scope = rememberCoroutineScope()
                     var refreshing by remember { mutableStateOf(false) }
                     // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.

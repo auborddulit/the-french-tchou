@@ -221,6 +221,46 @@ class LiveTripTest {
         assertTrue(l.cancelled)
     }
 
+    // ---------------------------------------------------------------- l'heure avance sans nouvelle information (accueil)
+
+    /** Ce que l'accueil affiche à [now] pour le billet [t], avec la même information [r]. */
+    private fun shownAt(r: RealtimeInfo, now: String, manual: Boolean = false) =
+        LiveTrip.shown(listOf(t), mapOf(t.id to r), at(now), manual)[t.id]
+
+    @Test fun memeInformationRelueNeufPuisOnzeMinutesPlusTard() {
+        // Dernière actualisation à 10 h 30, puis plus de réseau : aucune nouvelle information n'arrive.
+        val r = rt(depTo = "10:05").copy(fetchedAt = at("10:30"))
+        assertEquals(at("10:05"), shownAt(r, "10:30")!!.departure)
+        assertEquals(at("10:05"), shownAt(r, "10:39")!!.departure)
+        assertNotNull(shownAt(r, "10:40"))
+        // Onze minutes après : le retard n'est plus affiché, la carte revient aux horaires du billet.
+        assertNull(shownAt(r, "10:41"))
+    }
+
+    @Test fun aLHeureAncienNEstPlusAffiche() {
+        val r = rt().copy(fetchedAt = at("10:30"))
+        assertTrue(shownAt(r, "10:39")!!.onTime)
+        assertNull(shownAt(r, "10:41"))
+    }
+
+    @Test fun actualisationManuelleGardeLeRetardAncien() {
+        // En manuelle, la règle des 10 minutes ne joue pas : l'accueil affiche l'heure de l'information.
+        val r = rt(depTo = "10:05").copy(fetchedAt = at("10:30"))
+        assertEquals(at("10:05"), shownAt(r, "10:41", manual = true)!!.departure)
+        assertEquals(at("10:05"), shownAt(r, "11:45", manual = true)!!.departure)
+    }
+
+    @Test fun supprimeResteAfficheQuandLHeureAvance() {
+        val r = rt(cancelled = true).copy(fetchedAt = at("10:30"))
+        assertTrue(shownAt(r, "10:41")!!.cancelled)
+        assertTrue(shownAt(r, "11:45")!!.cancelled)
+        assertTrue(shownAt(r, "11:45", manual = true)!!.cancelled)
+    }
+
+    @Test fun accueilSansInformation() {
+        assertTrue(LiveTrip.shown(listOf(t), emptyMap(), at("10:30"), manual = false).isEmpty())
+    }
+
     @Test fun billetPasseSansMention() {
         // À 12 h 30, le train de 12 h est passé : son temps réel est retiré.
         assertFalse(LiveTrip.keep(t, rt(depTo = "10:05"), at("12:30")))
