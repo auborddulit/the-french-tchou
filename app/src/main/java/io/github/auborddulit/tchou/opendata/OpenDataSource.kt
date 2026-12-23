@@ -46,6 +46,50 @@ class OpenDataSource(
 
         /** Comparaison de gares un peu plus souple : « Paris Gare de Lyon » = « Paris Gare de Lyon Hall 1 & 2 ». */
         fun looseSame(a: String, b: String): Boolean = looseSameStation(a, b)
+
+        private fun localTime(epoch: Long): LocalTime = Instant.ofEpochSecond(epoch).atZone(Ticket.ZONE).toLocalTime()
+
+        /** Retard (secondes) et suppression de chaque arrêt, avec propagation du dernier retard connu. */
+        internal class StopRt(val arrDelay: Int?, val depDelay: Int?, val arr: LocalTime?, val dep: LocalTime?, val skipped: Boolean)
+
+        internal fun applyRt(stops: List<GtfsStop>, rt: RtTrip): List<StopRt?> {
+            val byUic = rt.stops.associateBy { GtfsStore.uicOf(it.stopId.orEmpty()) }
+            var lastDelay: Int? = null
+            return stops.map { s ->
+                val u = byUic[s.uic]
+                if (u != null) {
+                    val ad = u.arrivalDelay ?: u.departureDelay ?: lastDelay
+                    val dd = u.departureDelay ?: u.arrivalDelay ?: lastDelay
+                    lastDelay = dd ?: lastDelay
+                    StopRt(
+                        ad, dd,
+                        u.arrivalTime?.let { localTime(it) } ?: ad?.let { GtfsStore.timeOf(s.arrival + it) },
+                        u.departureTime?.let { localTime(it) } ?: dd?.let { GtfsStore.timeOf(s.departure + it) },
+                        u.skipped,
+                    )
+                } else lastDelay?.let { d -> StopRt(d, d, GtfsStore.timeOf(s.arrival + d), GtfsStore.timeOf(s.departure + d), false) }
+            }
+        }
+
+        /**
+         * Les arrêts de [stops] dont le temps réel [rt] change l'heure (ou qu'il supprime). Après un arrêt
+         * modifié, les arrêts revenus à l'heure sont gardés aussi : un retard rattrapé se distingue ainsi
+         * d'une heure inconnue, que les écrans estiment en reportant le dernier retard.
+         * La liste est vide si rien ne change.
+         */
+        internal fun stopUpdates(stops: List<GtfsStop>, rt: RtTrip): List<StopUpdate> {
+            val per = applyRt(stops, rt)
+            var changedBefore = false
+            return stops.mapIndexedNotNull { i, s ->
+                val r = per[i] ?: return@mapIndexedNotNull null
+                val baseArr = GtfsStore.timeOf(s.arrival)
+                val baseDep = GtfsStore.timeOf(s.departure)
+                val changed = r.skipped || rt.canceled || r.arr != baseArr || r.dep != baseDep
+                if (!changed && !changedBefore) return@mapIndexedNotNull null
+                if (changed) changedBefore = true
+                StopUpdate(pretty(s.name), PREFIX + s.uic, baseArr, baseDep, r.arr, r.dep, deleted = r.skipped || rt.canceled)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ temps réel (gardé en mémoire)
@@ -74,30 +118,6 @@ class OpenDataSource(
         return feed.byTrip["$tripId|$day"] ?: feed.byNumber["$number|$day"]
     }
 
-    private fun localTime(epoch: Long): LocalTime = Instant.ofEpochSecond(epoch).atZone(Ticket.ZONE).toLocalTime()
-
-    /** Retard (secondes) et suppression de chaque arrêt, avec propagation du dernier retard connu. */
-    private class StopRt(val arrDelay: Int?, val depDelay: Int?, val arr: LocalTime?, val dep: LocalTime?, val skipped: Boolean)
-
-    private fun applyRt(stops: List<GtfsStop>, rt: RtTrip): List<StopRt?> {
-        val byUic = rt.stops.associateBy { GtfsStore.uicOf(it.stopId.orEmpty()) }
-        var lastDelay: Int? = null
-        return stops.map { s ->
-            val u = byUic[s.uic]
-            if (u != null) {
-                val ad = u.arrivalDelay ?: u.departureDelay ?: lastDelay
-                val dd = u.departureDelay ?: u.arrivalDelay ?: lastDelay
-                lastDelay = dd ?: lastDelay
-                StopRt(
-                    ad, dd,
-                    u.arrivalTime?.let { localTime(it) } ?: ad?.let { GtfsStore.timeOf(s.arrival + it) },
-                    u.departureTime?.let { localTime(it) } ?: dd?.let { GtfsStore.timeOf(s.departure + it) },
-                    u.skipped,
-                )
-            } else lastDelay?.let { d -> StopRt(d, d, GtfsStore.timeOf(s.arrival + d), GtfsStore.timeOf(s.departure + d), false) }
-        }
-    }
-
     // ------------------------------------------------------------------ TrainSource
 
     override suspend fun trainStops(number: String, date: LocalDate, from: String, to: String, departure: LocalTime?): List<RunStop>? =
@@ -121,14 +141,8 @@ class OpenDataSource(
         val rt = rtFor(f, trip.tripId, number, trip.serviceDate)
             // Le flux ne contient que les trains de l'heure qui vient ou en route : rien à dire de plus.
             ?: return RealtimeInfo(disrupted = false, cancelled = false, message = null, cause = null, stops = emptyList(), known = false, fetchedAt = at)
-        val per = applyRt(trip.stops, rt)
-        val updates = trip.stops.mapIndexedNotNull { i, s ->
-            val r = per[i] ?: return@mapIndexedNotNull null
-            val baseArr = GtfsStore.timeOf(s.arrival)
-            val baseDep = GtfsStore.timeOf(s.departure)
-            if (!r.skipped && !rt.canceled && r.arr == baseArr && r.dep == baseDep) return@mapIndexedNotNull null
-            StopUpdate(pretty(s.name), PREFIX + s.uic, baseArr, baseDep, r.arr, r.dep, deleted = r.skipped || rt.canceled)
-        }
+        // Vide si rien ne change : la liste ne contient un arrêt à l'heure qu'après un arrêt modifié.
+        val updates = stopUpdates(trip.stops, rt)
         val disrupted = rt.canceled || updates.isNotEmpty()
         return RealtimeInfo(disrupted, rt.canceled, null, null, updates, known = true, fetchedAt = at)
     }

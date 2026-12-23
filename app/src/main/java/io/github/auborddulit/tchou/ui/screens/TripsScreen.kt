@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Context
-import android.widget.Toast
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
@@ -55,7 +54,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import io.github.auborddulit.tchou.ui.EcartBandeauBouton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -173,9 +175,10 @@ fun TripsScreen(
         }
     }
     val liveInfo by ctx.app.trains.live.collectAsStateWithLifecycle()
-    val lives = remember(tickets, liveInfo) {
-        tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now)?.let { t.id to it } }.toMap()
-    }
+    val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+    // Recalculé quand l'heure avance : sans réseau, un retard de plus de 10 minutes disparaît (actualisation automatique).
+    val manualMode = settings.realtimeMode == RealtimeMode.MANUAL
+    val lives = remember(tickets, liveInfo, now, manualMode) { LiveTrip.shown(tickets, liveInfo, now, manualMode) }
     // Pour savoir si un train en retard est passé, on garde l'information même ancienne.
     val lastKnown = remember(tickets, liveInfo, now) {
         tickets.mapNotNull { t -> LiveTrip.of(t, liveInfo[t.id], now, maxAge = null)?.let { t.id to it } }.toMap()
@@ -200,7 +203,6 @@ fun TripsScreen(
             )
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                 // Gares favorites (seulement si une source d'horaires est prête).
-                val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
                 val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
                 if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
                     Row(
@@ -230,7 +232,7 @@ fun TripsScreen(
                 // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
                 // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
                 val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
-                if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
+                if (!showPast && manualMode && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
                     val scope = rememberCoroutineScope()
                     var refreshing by remember { mutableStateOf(false) }
                     // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
@@ -241,7 +243,7 @@ fun TripsScreen(
                             refreshing = true
                             scope.launch {
                                 val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
-                                if (!ok) Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
+                                if (!ok) ctx.app.bandeaux.erreur(ctx.getString(R.string.realtime_unavailable))
                                 refreshing = false
                             }
                         },
@@ -291,10 +293,15 @@ fun TripsScreen(
         }
 
         // Le bouton flottant du kit reste visible, dans les deux onglets ; la liste défile dessous.
+        // Tant qu'un bandeau est affiché, il remonte au-dessus de lui, puis redescend.
+        val bandeau by ctx.app.bandeaux.courant.collectAsStateWithLifecycle()
+        val hauteurBandeau by ctx.app.bandeaux.hauteurPx.collectAsStateWithLifecycle()
+        val hauteurBandeauDp = with(LocalDensity.current) { hauteurBandeau.toDp() }
+        val remonte by animateDpAsState(if (bandeau != null) hauteurBandeauDp + EcartBandeauBouton else 0.dp, label = "bouton flottant")
         BoutonFlottant(
             importLabel,
             onClick = { picker.launch(arrayOf("application/pdf")) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp + remonte)
                 // Le kit ne donne pas le nom du bouton au lecteur d'écran. Ligne à retirer quand il le
                 // fera lui-même, sinon le mot serait lu deux fois.
                 .semantics { contentDescription = importLabel },
@@ -311,6 +318,7 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
     fun details(x: Ticket) = ctx.seatDetails(x).joinToString(" · ")
     // L'étiquette fait partie de la carte : le lecteur d'écran la lit avec elle.
     val cancelled = live?.cancelled == true
+    // Retard chiffré : au départ, à l'arrivée ou aux deux, chacun sur sa ligne.
     val delayed = live?.status is RealtimeStatus.Delayed
     val disrupted = live?.status is RealtimeStatus.Disrupted
     // Contour seulement pour le train supprimé (erreur) et le trajet mis en avant (accent).
@@ -345,17 +353,20 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
                 depPlanned, t.from.ifBlank { stringResource(R.string.departure) }, filled = false,
                 real = depReal?.let { Ticket.formatTime(it) }, struck = cancelled,
                 note = when {
-                    cancelled -> null
-                    // « +N min » seulement quand le départ est en retard ; sinon une perturbation, jamais « À l'heure ».
-                    delayed -> stringResource(R.string.delay_minutes, "${(live!!.status as RealtimeStatus.Delayed).minutes}") to c.erreur
+                    cancelled || live == null -> null
+                    // « +N min » quand le départ est en retard ; « À l'heure » quand seule l'arrivée l'est.
+                    live.departureDelay > 0 -> stringResource(R.string.delay_minutes, "${live.departureDelay}") to c.erreur
+                    // Perturbation sans aucun retard chiffré : jamais « À l'heure ».
                     disrupted -> stringResource(R.string.trip_disrupted) to c.erreur
-                    live != null && live.onTime -> stringResource(R.string.on_time) to c.texteAccentDoux
+                    delayed || live.onTime -> stringResource(R.string.on_time) to c.texteAccentDoux
                     else -> null
                 },
             )
             StopLine(
                 arrPlanned, t.to.ifBlank { stringResource(R.string.arrival) }, filled = true,
                 real = arrReal?.let { Ticket.formatTime(it) }, struck = cancelled,
+                // Le retard à l'arrivée sur sa ligne ; rien quand l'arrivée est à l'heure (retard rattrapé).
+                note = if (!cancelled && live != null && live.arrivalDelay > 0) stringResource(R.string.delay_minutes, "${live.arrivalDelay}") to c.erreur else null,
             )
         }
         if (travellers.size > 1) {
@@ -395,7 +406,7 @@ private fun StopLine(
     real: String? = null,
     /** Train supprimé : heure et gare barrées. */
     struck: Boolean = false,
-    /** Mention à droite de la gare : « À l'heure » ou « +5 min », avec sa couleur. */
+    /** Mention à droite de la gare : « À l'heure », « +5 min » ou « Perturbation », avec sa couleur. */
     note: Pair<String, Color>? = null,
 ) {
     val c = Kit.couleurs

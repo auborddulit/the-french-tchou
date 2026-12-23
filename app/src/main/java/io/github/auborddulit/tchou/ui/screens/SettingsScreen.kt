@@ -41,7 +41,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.net.SncfApi
 import io.github.auborddulit.tchou.net.StationHit
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -120,7 +119,8 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
             val ok = runCatching {
                 ctx.contentResolver.openOutputStream(uri)?.use { ctx.app.tickets.exportTo(it) } ?: error("flux")
             }.isSuccess
-            Toast.makeText(ctx, if (ok) R.string.settings_exported else R.string.settings_export_failed, Toast.LENGTH_LONG).show()
+            if (ok) ctx.app.bandeaux.info(ctx.getString(R.string.settings_exported))
+            else ctx.app.bandeaux.erreur(ctx.getString(R.string.settings_export_failed))
         }
     }
     val restorer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -128,12 +128,8 @@ fun SettingsScreen(onBack: () -> Unit, onAbout: () -> Unit) {
             val n = runCatching {
                 ctx.contentResolver.openInputStream(uri)?.use { ctx.app.tickets.importFrom(it) } ?: 0
             }.getOrNull()
-            Toast.makeText(
-                ctx,
-                if (n == null) ctx.getString(R.string.settings_not_a_backup)
-                else ctx.resources.getQuantityString(R.plurals.settings_restored, n, "$n"),
-                Toast.LENGTH_LONG,
-            ).show()
+            if (n == null) ctx.app.bandeaux.erreur(ctx.getString(R.string.settings_not_a_backup))
+            else ctx.app.bandeaux.info(ctx.resources.getQuantityString(R.plurals.settings_restored, n, "$n"))
         }
     }
 

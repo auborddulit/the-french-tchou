@@ -70,6 +70,7 @@ import io.github.auborddulit.tchou.data.RealtimeStatus
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TrainStop
 import io.github.auborddulit.tchou.data.indexOfStation
+import io.github.auborddulit.tchou.data.shown
 import io.github.auborddulit.tchou.net.RealtimeInfo
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
 import io.github.auborddulit.kit.Carte
@@ -253,11 +254,20 @@ private fun RealtimeLine(t: Ticket, rt: RealtimeInfo, boardName: String, manual:
     val c = Kit.couleurs
     val warn = c.erreur
     // Même lecture que la carte de l'accueil. [boardName] : la gare de montée telle que la nomme la liste des arrêts.
-    val board = rt.updateFor(boardName) ?: rt.updateFor(t.from)
     val (text, bad) = when (val st = RealtimeStatus.of(rt, t.from, t.to, boardName)) {
         RealtimeStatus.Cancelled -> stringResource(R.string.stops_cancelled) to true
         RealtimeStatus.StopDeleted -> stringResource(R.string.stops_stop_cancelled, t.from) to true
-        is RealtimeStatus.Delayed -> stringResource(R.string.stops_delayed, "${st.minutes}", Ticket.formatTime(board?.newDeparture)) to true
+        is RealtimeStatus.Delayed -> {
+            // Seulement ce qui est en retard : « départ +5 min (16:07) · arrivée +12 min (17:58) ».
+            val shown = st.shown(t, rt, boardName)
+            listOfNotNull(
+                shown.departure?.let { stringResource(R.string.stops_delayed, "${it.minutes}", Ticket.formatTime(it.time)) },
+                shown.arrival?.let { d ->
+                    if (d.time != null) stringResource(R.string.stops_delayed_arrival, "${d.minutes}", Ticket.formatTime(d.time))
+                    else stringResource(R.string.stops_delayed_arrival_no_time, "${d.minutes}")
+                },
+            ).joinToString(" · ") to true
+        }
         RealtimeStatus.Disrupted -> stringResource(R.string.stops_disrupted) to true
         RealtimeStatus.Unknown -> stringResource(R.string.stops_unknown) to false
         RealtimeStatus.OnTime -> stringResource(R.string.stops_on_time) to false
