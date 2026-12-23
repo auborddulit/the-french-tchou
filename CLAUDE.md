@@ -6,7 +6,8 @@ La consigne est en général « Traite le ticket n° N ». Pour cela :
 2. **Ne faire que ce que le ticket demande.** Si quelque chose manque, est ambigu ou dépasse le ticket, s'arrêter et le dire avant d'aller plus loin.
 3. **Une pull request par ticket**, qui le ferme (`Closes #N`, le mot-clé reste en anglais pour que GitHub ferme le ticket), avec le modèle de PR : ce qui a été testé, ce qui n'a pas été vérifié.
 4. **Numéro de version** : la fabrication commune du kit le donne seule (`0.10.N`, N = numéro de fabrication). Seul le `0.10` se change à la main, dans `app/build.gradle.kts`, quand le propriétaire le décide.
-5. **Surveiller la vérification de la PR** (« Fabrication », travail « Essais et APK d'essai ») jusqu'au vert ; corriger si elle échoue.
+5. **Journal `CHANGELOG.md`** : si la PR change quelque chose de visible pour l'utilisateur, ajouter une ligne à la partie en cours (la première, `## 0.10 — …`), sous `### Français` **et** sous `### English`. Voir « Le journal des versions » dans `CONTRIBUTING.md`.
+6. **Surveiller la vérification de la PR** (« Fabrication », travail « Essais et APK d'essai ») jusqu'au vert ; corriger si elle échoue.
 
 ## Questions et réponses dans le ticket
 

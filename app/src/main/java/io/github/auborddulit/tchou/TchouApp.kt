@@ -5,6 +5,7 @@ import android.content.Context
 import io.github.auborddulit.tchou.data.SettingsRepository
 import io.github.auborddulit.tchou.data.TicketRepository
 import io.github.auborddulit.tchou.data.TrainService
+import io.github.auborddulit.tchou.ui.Bandeaux
 import io.github.auborddulit.tchou.ui.ImportSession
 
 class TchouApp : Application() {
@@ -16,6 +17,9 @@ class TchouApp : Application() {
         private set
     lateinit var trains: TrainService
         private set
+
+    /** Le bandeau de bas d'écran, commun à tous les écrans. */
+    val bandeaux = Bandeaux()
 
     override fun onCreate() {
         super.onCreate()

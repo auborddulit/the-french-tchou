@@ -80,6 +80,35 @@ android {
     }
 }
 
+/**
+ * Copie `CHANGELOG.md` (racine du dépôt) dans les fichiers embarqués de l'APK : l'écran « Quoi de neuf »
+ * lit cette copie, hors connexion. Le journal n'existe ainsi qu'à un seul endroit.
+ */
+abstract class CopierJournal : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val journal: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val sortie: DirectoryProperty
+
+    @TaskAction
+    fun copier() {
+        val dossier = sortie.get().asFile
+        dossier.listFiles()?.forEach { it.deleteRecursively() }
+        journal.get().asFile.copyTo(dossier.resolve("CHANGELOG.md"), overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copie = tasks.register<CopierJournal>("copierJournal${variant.name.replaceFirstChar { it.uppercase() }}") {
+            journal.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copie, CopierJournal::sortie)
+    }
+}
+
 dependencies {
     // Kit graphisme commun (sous-module kit-graphisme-app/) : thème, couleurs, police Outfit, composants.
     implementation(project(":kit-compose"))

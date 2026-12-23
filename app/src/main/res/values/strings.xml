@@ -123,6 +123,8 @@
     <string name="stops_cancelled">train cancelled</string>
     <string name="stops_stop_cancelled">stop at %1$s cancelled</string>
     <string name="stops_delayed">departure +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival">arrival +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival_no_time">arrival +%1$s min</string>
     <string name="stops_disrupted">disruption reported</string>
     <string name="stops_unknown">no delay reported</string>
     <string name="stops_on_time">on time</string>
@@ -312,11 +314,13 @@
     </plurals>
 
     <!-- À propos -->
-    <string name="about_version">Version %1$s (%2$s)</string>
-    <string name="about_summary">Your SNCF train tickets in your pocket: the code to show the inspector, the stops and live updates.</string>
-    <string name="about_free">Free software</string>
-    <string name="about_free_text">The French Tchou is free software, distributed under the GNU GPL version 3 licence: you can use, study, modify and redistribute it. It comes with no warranty.</string>
-    <string name="about_licence_text">GPL-3.0 licence text</string>
+    <string name="whats_new_empty">The changelog could not be read.</string>
+    <string name="about_signature">Further, faster, tchou-er…</string>
+    <string name="about_net_open_data">SNCF public timetable</string>
+    <string name="about_net_open_data_detail">SNCF open data server and transport.data.gouv.fr · public files, the same for everyone. Nothing about you or your trains.</string>
+    <string name="about_net_api">SNCF API, if you entered a key</string>
+    <string name="about_net_api_detail">The number and date of your trains, the stations you view. Never your ticket or your name.</string>
+    <string name="about_more">Learn more</string>
     <string name="about_licence_url">https://www.gnu.org/licenses/gpl-3.0.html</string>
     <string name="about_privacy">Privacy</string>
     <string name="about_privacy_none">No account, no ads, no analytics, no Google services.</string>
@@ -325,12 +329,14 @@
     <string name="about_privacy_manual">In Settings, you can switch live updates to manual: nothing is then downloaded until you tap “Refresh”. The volume downloaded for live updates is counted on your phone, for the mobile data alert; this counter is not sent anywhere.</string>
     <string name="about_data">Timetables and live updates come from SNCF open data, published under the ODbL licence and distributed by transport.data.gouv.fr, or from the SNCF API if you chose it.</string>
     <string name="about_data_indicative">This information is only a guide: at the station, the SNCF displays take precedence.</string>
-    <string name="about_components">Components</string>
     <string name="about_pdfbox">PDF reading · Apache 2.0 licence</string>
+    <string name="about_bouncy_castle">PDF cryptography, brought in by PdfBox-Android · MIT licence</string>
     <string name="about_zxing">barcode and QR code reading · Apache 2.0 licence</string>
     <string name="about_androidx_name">AndroidX, Jetpack Compose and Kotlin</string>
     <string name="about_androidx">interface · Apache 2.0 licence</string>
+    <string name="about_kit_name">Kit graphisme (design kit)</string>
+    <string name="about_kit">theme, colours and components shared by my apps · MIT licence</string>
     <string name="about_outfit_name">Outfit font</string>
     <string name="about_outfit">SIL Open Font License 1.1</string>
-    <string name="about_unofficial">The French Tchou is not an official app: it is neither published nor endorsed by SNCF.</string>
+    <string name="about_credits">Timetables: SNCF, ODbL licence. Unofficial app: neither published nor endorsed by SNCF.</string>
 </resources>

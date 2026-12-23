@@ -1,0 +1,35 @@
+# Quoi de neuf · What's new
+
+Ce journal est aussi l'écran « Quoi de neuf » de l'appli, et la première partie sert de notes à chaque version publiée.
+This changelog is also the app's “What's new” screen, and its first part becomes the notes of each published version.
+
+## 0.10 — décembre 2026
+
+### Français
+
+- Nouvelle apparence, commune à toutes mes applis : fond blanc ou noir, six couleurs d'accent.
+- L'appli existe en français et en anglais. Tu choisis la langue dans les Réglages.
+- Sur l'accueil, un bouton « Importer » toujours à portée de pouce.
+- Billets TGV INOUI « Mon billet » : l'arrivée, le passager et le prix sont bien lus.
+- Sur l'accueil, un retard qui date de plus de 10 minutes ne reste plus affiché quand le réseau manque.
+- Le retard à l'arrivée s'affiche aussi, à côté du retard au départ.
+- Les petits messages sont remplacés par un bandeau en bas de l'écran.
+- Nouvel écran « Quoi de neuf », depuis « À propos ».
+- « À propos » est rangé autrement : ce que l'appli envoie sur Internet, la licence, les bibliothèques.
+
+### English
+
+- New look, shared by all my apps: white or black background, six accent colours.
+- The app is available in French and in English. You choose the language in Settings.
+- On the home screen, an “Import” button always within reach of your thumb.
+- TGV INOUI “Mon billet” tickets: arrival, passenger and price are read correctly.
+- On the home screen, a delay more than 10 minutes old no longer stays displayed when there is no network.
+- The delay on arrival is shown too, next to the delay at departure.
+- Short pop-up messages are replaced by a banner at the bottom of the screen.
+- New “What's new” screen, opened from “About”.
+- “About” is reorganised: what the app sends over the Internet, the licence, the libraries.
+
+## Versions précédentes · Earlier versions
+
+Les versions d'avant la 0.10 sont sur la [page des versions](https://github.com/auborddulit/the-french-tchou/releases).
+Versions before 0.10 are on the [releases page](https://github.com/auborddulit/the-french-tchou/releases).
