@@ -52,9 +52,8 @@
     <string name="trips_yesterday">Hier</string>
     <string name="trips_no_date">Date inconnue</string>
     <string name="trips_none_past">Aucun voyage passé.</string>
-    <string name="trips_none_upcoming">Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton ci-dessous ou en le partageant vers Tchou.</string>
-    <string name="trips_import">Importer des billets PDF</string>
-    <string name="trips_import_help">Un ou plusieurs PDF à la fois. Tu peux aussi les partager depuis ton appli mail vers Tchou.</string>
+    <string name="trips_none_upcoming">Aucun voyage à venir.\nImporte le PDF de ton billet, reçu par mail, avec le bouton «\u00A0Importer\u00A0» ou en le partageant vers Tchou.</string>
+    <string name="trips_import">Importer</string>
     <string name="trip_leaving_now">Départ imminent</string>
     <string name="trip_leaves_in">Départ dans %1$s min</string>
     <string name="trip_in_progress">En cours</string>
