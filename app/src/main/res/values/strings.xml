@@ -52,9 +52,8 @@
     <string name="trips_yesterday">Yesterday</string>
     <string name="trips_no_date">Unknown date</string>
     <string name="trips_none_past">No past trips.</string>
-    <string name="trips_none_upcoming">No upcoming trips.\nImport the PDF ticket you received by email, using the button below or by sharing it to Tchou.</string>
-    <string name="trips_import">Import PDF tickets</string>
-    <string name="trips_import_help">One or more PDFs at a time. You can also share them to Tchou from your email app.</string>
+    <string name="trips_none_upcoming">No upcoming trips.\nImport the PDF ticket you received by email, using the “Import” button or by sharing it to Tchou.</string>
+    <string name="trips_import">Import</string>
     <string name="trip_leaving_now">Leaving now</string>
     <string name="trip_leaves_in">Leaves in %1$s min</string>
     <string name="trip_in_progress">In progress</string>

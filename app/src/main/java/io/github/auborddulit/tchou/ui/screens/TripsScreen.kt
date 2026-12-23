@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Train
 import androidx.compose.material3.Icon
@@ -74,7 +75,7 @@ import io.github.auborddulit.tchou.data.isPast
 import androidx.compose.ui.text.style.TextDecoration
 import io.github.auborddulit.tchou.data.connectionWait
 import io.github.auborddulit.tchou.data.pretty
-import io.github.auborddulit.kit.BoutonPrincipal
+import io.github.auborddulit.kit.BoutonFlottant
 import io.github.auborddulit.kit.EnTeteAccueil
 import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.Selecteur
@@ -189,108 +190,115 @@ fun TripsScreen(
         buildRows(if (showPast) past else upcoming, showPast, now, if (showPast) lives.filterValues { it.cancelled } else lives)
     }
 
-    Column(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()) {
-        // En-tête du kit : l'icône au trait, « The French » fin et gris, « Tchou » gras en couleur d'accent (Outfit), la ⚙.
-        EnTeteAccueil(
-            icone = painterResource(R.drawable.ic_tchou_trait), debutNom = "The French ", finNom = "Tchou",
-            onReglages = onSettings,
-        )
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
-            // Gares favorites (seulement si une source d'horaires est prête).
-            val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
-            val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
-            if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    settings.favorites.forEach { f ->
-                        Row(
-                            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.carte)
-                                .clickable(role = Role.Button) { onStation(f.id, f.name) }
-                                .padding(start = 10.dp, end = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(Icons.Filled.Star, null, Modifier.size(16.dp), tint = c.accent)
-                            Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texte, maxLines = 1)
+    val importLabel = stringResource(R.string.trips_import)
+    Box(Modifier.fillMaxSize().background(c.fond).statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            // En-tête du kit : l'icône au trait, « The French » fin et gris, « Tchou » gras en couleur d'accent (Outfit), la ⚙.
+            EnTeteAccueil(
+                icone = painterResource(R.drawable.ic_tchou_trait), debutNom = "The French ", finNom = "Tchou",
+                onReglages = onSettings,
+            )
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
+                // Gares favorites (seulement si une source d'horaires est prête).
+                val settings by ctx.app.settings.settings.collectAsStateWithLifecycle()
+                val openData by ctx.app.trains.openDataStatus.collectAsStateWithLifecycle()
+                if (ctx.app.trains.available(settings, openData) && settings.favorites.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        settings.favorites.forEach { f ->
+                            Row(
+                                Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(c.carte)
+                                    .clickable(role = Role.Button) { onStation(f.id, f.name) }
+                                    .padding(start = 10.dp, end = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Filled.Star, null, Modifier.size(16.dp), tint = c.accent)
+                                Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.texte, maxLines = 1)
+                            }
                         }
                     }
                 }
-            }
 
-            Selecteur(
-                options = listOf(false to stringResource(R.string.trips_upcoming, "$upcomingTrains"), true to stringResource(R.string.trips_past)),
-                choisi = showPast, onChoix = { showPast = it },
-            )
-
-            // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
-            // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
-            val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
-            if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
-                val scope = rememberCoroutineScope()
-                var refreshing by remember { mutableStateOf(false) }
-                // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
-                val at = homeTrains.mapNotNull { liveInfo[it.id]?.fetchedAt }.minOrNull()
-                ManualRefreshRow(
-                    at = at, refreshing = refreshing,
-                    onRefresh = {
-                        refreshing = true
-                        scope.launch {
-                            val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
-                            if (!ok) Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
-                            refreshing = false
-                        }
-                    },
-                    modifier = Modifier.padding(top = 6.dp),
+                Selecteur(
+                    options = listOf(false to stringResource(R.string.trips_upcoming, "$upcomingTrains"), true to stringResource(R.string.trips_past)),
+                    choisi = showPast, onChoix = { showPast = it },
                 )
-            }
 
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(top = 18.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                if (rows.isEmpty()) item {
-                    Text(
-                        stringResource(if (showPast) R.string.trips_none_past else R.string.trips_none_upcoming),
-                        color = c.texteSecondaire, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
-                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
+                // Actualisation manuelle : une ligne au-dessus de la liste, seulement quand un train du jour
+                // est dans sa fenêtre d'actualisation ; l'appui actualise tous ces trains.
+                val homeTrains = remember(tickets, now, liveInfo) { ctx.app.trains.homeTrains(tickets, now) }
+                if (!showPast && settings.realtimeMode == RealtimeMode.MANUAL && ctx.app.trains.available(settings, openData) && homeTrains.isNotEmpty()) {
+                    val scope = rememberCoroutineScope()
+                    var refreshing by remember { mutableStateOf(false) }
+                    // Heure du plus ancien temps réel affiché, pour ne pas faire croire les autres plus récents.
+                    val at = homeTrains.mapNotNull { liveInfo[it.id]?.fetchedAt }.minOrNull()
+                    ManualRefreshRow(
+                        at = at, refreshing = refreshing,
+                        onRefresh = {
+                            refreshing = true
+                            scope.launch {
+                                val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
+                                if (!ok) Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
+                                refreshing = false
+                            }
+                        },
+                        modifier = Modifier.padding(top = 6.dp),
                     )
                 }
-                items(rows) { row ->
-                    when (row) {
-                        is TripRow.Day -> Row(
-                            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            val (title, subtitle) = ctx.dayLabel(row.date, now.toLocalDate())
-                            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.texte, modifier = Modifier.weight(1f))
-                            if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 14.sp, color = c.texteSecondaire)
+
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    // En bas, la place du bouton flottant : le dernier billet peut remonter au-dessus de lui.
+                    contentPadding = PaddingValues(top = 18.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    if (rows.isEmpty()) item {
+                        Text(
+                            stringResource(if (showPast) R.string.trips_none_past else R.string.trips_none_upcoming),
+                            color = c.texteSecondaire, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
+                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 12.dp, end = 12.dp),
+                        )
+                    }
+                    items(rows) { row ->
+                        when (row) {
+                            is TripRow.Day -> Row(
+                                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                val (title, subtitle) = ctx.dayLabel(row.date, now.toLocalDate())
+                                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.texte, modifier = Modifier.weight(1f))
+                                if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 14.sp, color = c.texteSecondaire)
+                            }
+                            is TripRow.Connection -> Row(
+                                Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.texteSecondaire)
+                                Text(
+                                    stringResource(R.string.connection_at, row.station, row.wait.pretty()),
+                                    fontSize = 13.sp, color = c.texteSecondaire,
+                                )
+                            }
+                            is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets, row.highlight, row.live) { onOpen(row.tickets[0].id) } }
                         }
-                        is TripRow.Connection -> Row(
-                            Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = c.texteSecondaire)
-                            Text(
-                                stringResource(R.string.connection_at, row.station, row.wait.pretty()),
-                                fontSize = 13.sp, color = c.texteSecondaire,
-                            )
-                        }
-                        is TripRow.Item -> Box(Modifier.padding(bottom = 4.dp)) { TripCard(row.tickets, row.highlight, row.live) { onOpen(row.tickets[0].id) } }
                     }
                 }
             }
-
-            BoutonPrincipal(stringResource(R.string.trips_import), onClick = { picker.launch(arrayOf("application/pdf")) }, icone = Icons.Filled.Add)
-            Text(
-                stringResource(R.string.trips_import_help),
-                fontSize = 13.sp, color = c.texteSecondaire, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
-            )
         }
+
+        // Le bouton flottant du kit reste visible, dans les deux onglets ; la liste défile dessous.
+        BoutonFlottant(
+            importLabel,
+            onClick = { picker.launch(arrayOf("application/pdf")) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp)
+                // Le kit ne donne pas le nom du bouton au lecteur d'écran. Ligne à retirer quand il le
+                // fera lui-même, sinon le mot serait lu deux fois.
+                .semantics { contentDescription = importLabel },
+        )
     }
 }
 
