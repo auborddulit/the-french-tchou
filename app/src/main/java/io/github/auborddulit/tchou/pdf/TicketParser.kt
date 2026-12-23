@@ -121,6 +121,7 @@ object TicketParser {
 
     fun times(lines: List<String>): Pair<String, String> {
         val found = mutableListOf<String>()
+        val written = mutableListOf<String>() // les heures telles qu'écrites (« 08 », « 1 »)
         for (l in lines) {
             if (isPurchaseLine(l)) continue
             if (Regex("""ferme|minutes avant|ouvert|horaires? d'ouverture""", RegexOption.IGNORE_CASE).containsMatchIn(l)) continue
@@ -129,11 +130,19 @@ object TicketParser {
                 val min = m.groupValues[2].toInt()
                 if (h > 23 || min > 59) continue
                 found += "%02d:%02d".format(h, min)
+                written += m.groupValues[1]
             }
-            if (found.size >= 2) break
+            if (found.size >= 3) break
         }
+        // Une durée (« 1h52 ») a la même forme qu'une heure. Écrite entre le départ et l'arrivée,
+        // elle se reconnaît : heure à un seul chiffre, et départ + durée = arrivée.
+        if (found.size >= 3 && written[1].length == 1 &&
+            (minutes(found[0]) + minutes(found[1])) % (24 * 60) == minutes(found[2])
+        ) return found[0] to found[2]
         return (found.getOrElse(0) { "" }) to (found.getOrElse(1) { "" })
     }
+
+    private fun minutes(time: String) = time.substring(0, 2).toInt() * 60 + time.substring(3, 5).toInt()
 
     // ---------------------------------------------------------------- gares
 
@@ -172,7 +181,8 @@ object TicketParser {
 
     private fun looksLikeStation(s: String): Boolean {
         if (s.length < 3 || s.length > 45) return false
-        if (s.any { it.isDigit() }) return false
+        if (s.any { it.isDigit() || it == '?' || it == '!' }) return false // « PRÊTS ? EMBARQUEZ ! »
+        if (LAST_NAME.matches(s) || FIRST_NAME.matches(s)) return false
         val letters = s.filter { it.isLetter() }
         if (letters.length < 3) return false
         val upperRatio = letters.count { it.isUpperCase() }.toDouble() / letters.length
@@ -183,6 +193,7 @@ object TicketParser {
             "adulte", "enfant", "aller", "retour", "itineraire", "sncf", "ouigo", "inoui", "tarif",
             "bagage", "reservation", "passager", "internet", "connexion", "salle", "grande vitesse",
             "objets", "conditions", "preparer", "mon billet", "votre", "non echangeable", "simple",
+            "embarquez", "bon a savoir",
         )
         return banned.none { f.contains(it) }
     }
@@ -251,7 +262,15 @@ object TicketParser {
 
     private fun isRef(s: String) = s.any { it.isLetter() } && s.any { it.isDigit() }
 
+    private val LAST_NAME = Regex("""^Nom\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
+    private val FIRST_NAME = Regex("""^Pr[éÉeE]nom\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
+    private val CATEGORY = Regex("""^(?:adulte|enfant|jeune|senior|bebe)s?\b""")
+
     fun passenger(lines: List<String>): String {
+        // « Nom : DUPONT » et « Prénom : Marie » (TGV INOUI) : le nom reste en capitales, comme sur le billet
+        val last = lines.firstNotNullOfOrNull { LAST_NAME.find(it)?.groupValues?.get(1) }
+        val first = lines.firstNotNullOfOrNull { FIRST_NAME.find(it)?.groupValues?.get(1) }
+        if (last != null) return listOfNotNull(first?.let { prettyName(it) }, last.trim()).joinToString(" ")
         // « DUPONT MARIE - Adulte »
         val withCategory = Regex("""^([A-ZÀ-Ÿ'’ -]{3,}?)\s+-\s+(?:Adulte|Enfant|Jeune|Senior|Bébé|Bebe)""")
         lines.firstNotNullOfOrNull { withCategory.find(it)?.groupValues?.get(1) }?.let { return prettyName(it) }
@@ -262,7 +281,10 @@ object TicketParser {
             if (names.isNotEmpty()) return prettyName(names.joinToString(" "))
         }
         Regex("""(?:Passager|Voyageur)\s*:?\s*([A-ZÀ-Ÿ][A-Za-zÀ-ÿ'’ -]{2,})""").let { re ->
-            lines.firstNotNullOfOrNull { re.find(it)?.groupValues?.get(1) }?.let { return prettyName(it) }
+            lines.firstNotNullOfOrNull { l ->
+                // « Voyageur : Adulte » donne une catégorie, pas un nom
+                re.find(l)?.groupValues?.get(1)?.takeUnless { CATEGORY.containsMatchIn(fold(it)) }
+            }?.let { return prettyName(it) }
         }
         return ""
     }
@@ -272,7 +294,9 @@ object TicketParser {
     }
 
     fun price(flat: String): String {
-        val m = Regex("""(\d{1,4}[.,]\d{2})\s?€""").find(flat) ?: return ""
+        // « Prix du billet : 42,00 EUR » d'abord : les conditions citent d'autres montants
+        val m = Regex("""Prix du billet\s*:?\s*(\d{1,4}[.,]\d{2})\s?(?:€|EUR\b)""", RegexOption.IGNORE_CASE).find(flat)
+            ?: Regex("""(\d{1,4}[.,]\d{2})\s?€""").find(flat) ?: return ""
         return m.groupValues[1].replace('.', ',') + " €"
     }
 
