@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import android.content.Context
-import android.widget.Toast
 import kotlinx.coroutines.launch
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.ui.ManualRefreshRow
@@ -55,7 +54,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import io.github.auborddulit.tchou.ui.EcartBandeauBouton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -241,7 +243,7 @@ fun TripsScreen(
                             refreshing = true
                             scope.launch {
                                 val ok = ctx.app.trains.refreshHome(ctx.app.tickets.tickets.value, LocalDateTime.now(Ticket.ZONE), asked = true)
-                                if (!ok) Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
+                                if (!ok) ctx.app.bandeaux.erreur(ctx.getString(R.string.realtime_unavailable))
                                 refreshing = false
                             }
                         },
@@ -291,10 +293,15 @@ fun TripsScreen(
         }
 
         // Le bouton flottant du kit reste visible, dans les deux onglets ; la liste défile dessous.
+        // Tant qu'un bandeau est affiché, il remonte au-dessus de lui, puis redescend.
+        val bandeau by ctx.app.bandeaux.courant.collectAsStateWithLifecycle()
+        val hauteurBandeau by ctx.app.bandeaux.hauteurPx.collectAsStateWithLifecycle()
+        val hauteurBandeauDp = with(LocalDensity.current) { hauteurBandeau.toDp() }
+        val remonte by animateDpAsState(if (bandeau != null) hauteurBandeauDp + EcartBandeauBouton else 0.dp, label = "bouton flottant")
         BoutonFlottant(
             importLabel,
             onClick = { picker.launch(arrayOf("application/pdf")) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp + remonte)
                 // Le kit ne donne pas le nom du bouton au lecteur d'écran. Ligne à retirer quand il le
                 // fera lui-même, sinon le mot serait lu deux fois.
                 .semantics { contentDescription = importLabel },

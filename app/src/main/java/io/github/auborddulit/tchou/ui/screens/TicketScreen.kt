@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.provider.CalendarContract
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -247,7 +246,7 @@ fun TicketScreen(
                     scope.launch {
                         val info = runCatching { ctx.app.trains.realtime(t, asked = true) }.getOrNull()
                         if (info != null) realtime = info
-                        else Toast.makeText(ctx, R.string.realtime_unavailable, Toast.LENGTH_SHORT).show()
+                        else ctx.app.bandeaux.erreur(ctx.getString(R.string.realtime_unavailable))
                         refreshing = false
                     }
                 } else null
@@ -374,7 +373,7 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     try {
         ctx.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(ctx, R.string.ticket_no_calendar_app, Toast.LENGTH_LONG).show()
+        ctx.app.bandeaux.erreur(ctx.getString(R.string.ticket_no_calendar_app))
     }
 }
 
@@ -399,6 +398,6 @@ private fun openPdf(ctx: Context, t: Ticket) {
     try {
         ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.ticket_open_with)))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(ctx, R.string.ticket_no_pdf_app, Toast.LENGTH_LONG).show()
+        ctx.app.bandeaux.erreur(ctx.getString(R.string.ticket_no_pdf_app))
     }
 }

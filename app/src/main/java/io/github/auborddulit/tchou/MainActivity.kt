@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -48,7 +47,8 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == "tchou") {
             val request = TchouLink.parse(intent.data?.toString())
             val ticket = request?.let { TchouLink.find(it, app.tickets.tickets.value) }
-            if (request != null && ticket == null) Toast.makeText(this, R.string.link_no_ticket, Toast.LENGTH_LONG).show()
+            // La liste s'ouvre, avec le message en bandeau.
+            if (request != null && ticket == null) app.bandeaux.erreur(getString(R.string.link_no_ticket))
             openRequest = OpenRequest(ticket?.id)
             return
         }
