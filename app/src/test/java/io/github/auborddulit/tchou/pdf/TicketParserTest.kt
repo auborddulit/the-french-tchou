@@ -118,4 +118,134 @@ class TicketParserTest {
         assertEquals("45", p.seat)
         assertEquals("2", p.travelClass)
     }
+
+    // ---------------------------------------------------------------- TGV INOUI, « Mon billet » (ticket 59)
+
+    /** Conditions imprimées plus bas sur le billet : leurs montants et délais ne doivent rien fausser. */
+    private val inouiConditions = """
+        > TGV INOUI 6604
+        Tarif STANDARD SECONDE - AB12
+        jusqu’à J-7. A partir de J-6 et jusqu’au départ: 19€ de frais sur TGV et 40% du prix
+        (max 15€) sur Intercités. Dès 30 min avant départ, billet échangeable une seule fois
+    """.trimIndent()
+
+    /** Zones mélangées, comme les rend un lecteur par blocs. */
+    private val inouiBlocs = """
+        Mon billet
+        Dossier voyage : QZ7KPM
+        Nom : DUPONT MARTIN
+        Prénom : Camille
+        Voyageur : Adulte
+
+        JEUDI 14 JANVIER 2027
+        08h12
+
+        LYON PART DIEU
+        TGV INOUI 6604 - 2e CLASSE
+
+        1h52
+
+        Voiture 7 Haut - Place 84
+        Duo Côte À Côte
+
+        10h04
+
+        N° e-billet : 123456789
+        Prix du billet : 42,00 EUR
+
+        PARIS GARE DE LYON
+
+        Acheté sur
+
+        PRÊTS ? EMBARQUEZ !
+        Je télécharge mon billet sur mon smartphone
+        ou je l'imprime.
+    """.trimIndent()
+
+    /** Ligne par ligne. */
+    private val inouiLignes = """
+        Mon billet
+        JEUDI 14 JANVIER 2027
+        08h12 LYON PART DIEU
+        10h04 PARIS GARE DE LYON
+        1h52
+        TGV INOUI 6604 - 2e CLASSE
+        Voiture 7 Haut - Place 84
+        Duo Côte À Côte
+        Dossier voyage : QZ7KPM
+        Nom : DUPONT MARTIN
+        Prénom : Camille
+        Voyageur : Adulte
+        N° e-billet : 123456789
+        Prix du billet : 42,00 EUR
+        Acheté sur
+        PRÊTS ? EMBARQUEZ !
+    """.trimIndent()
+
+    private fun checkInoui(text: String) {
+        val p = TicketParser.parse(text)
+        assertEquals("TGV INOUI", p.operator)
+        assertEquals("6604", p.trainNumber)
+        assertEquals(LocalDate.of(2027, 1, 14), p.date)
+        assertEquals("08:12", p.departureTime)
+        assertEquals("Lyon Part Dieu", p.from)
+        assertEquals("10:04", p.arrivalTime)
+        assertEquals("Paris Gare de Lyon", p.to)
+        assertEquals("7", p.coach)
+        assertEquals("84", p.seat)
+        assertEquals("2", p.travelClass)
+        assertEquals("QZ7KPM", p.reference)
+        assertEquals("Camille DUPONT MARTIN", p.passenger)
+        assertEquals("42,00 €", p.price)
+    }
+
+    @Test
+    fun inouiMonBilletParBlocs() {
+        checkInoui(inouiBlocs)
+        checkInoui(inouiBlocs + "\n" + inouiConditions)
+    }
+
+    @Test
+    fun inouiMonBilletLigneParLigne() {
+        checkInoui(inouiLignes)
+        checkInoui(inouiLignes + "\n" + inouiConditions)
+    }
+
+    @Test
+    fun titreJamaisPrisPourUneGare() {
+        // Titres et nom du voyageur placés juste après les heures, avant les gares.
+        val p = TicketParser.parse(
+            """
+            08h12
+            PRÊTS ? EMBARQUEZ !
+            LYON PART DIEU
+            1h52
+            10h04
+            BON À SAVOIR
+            MON BILLET
+            Nom : DUPONT MARTIN
+            PARIS GARE DE LYON
+            """.trimIndent()
+        )
+        assertEquals("Lyon Part Dieu", p.from)
+        assertEquals("Paris Gare de Lyon", p.to)
+        // Sans gare d'arrivée lisible, le champ reste vide.
+        assertEquals("", TicketParser.parse("08h12\nLYON PART DIEU\n10h04\nPRÊTS ? EMBARQUEZ !").to)
+    }
+
+    @Test
+    fun dureeEtHeures() {
+        // Arrivée après minuit
+        assertEquals("22:30" to "00:22", TicketParser.times(listOf("22h30", "1h52", "00h22")))
+        // Une vraie arrivée à une heure du matin n'est pas une durée
+        assertEquals("23:10" to "01:52", TicketParser.times(listOf("23h10", "1h52", "10h04")))
+        // Aller-retour : 08:00 + 10:00 = 18:00 par coïncidence, 10h00 reste l'arrivée
+        assertEquals("08:00" to "10:00", TicketParser.times(listOf("08h00", "10h00", "18h00", "20h00")))
+    }
+
+    @Test
+    fun categorieSeuleNEstPasUnNom() {
+        assertEquals("", TicketParser.passenger(listOf("Voyageur : Adulte")))
+        assertEquals("Dupont Marie", TicketParser.passenger(listOf("Voyageur : Adulte", "Passager : DUPONT MARIE")))
+    }
 }
