@@ -311,6 +311,7 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
     fun details(x: Ticket) = ctx.seatDetails(x).joinToString(" · ")
     // L'étiquette fait partie de la carte : le lecteur d'écran la lit avec elle.
     val cancelled = live?.cancelled == true
+    // Retard chiffré : au départ, à l'arrivée ou aux deux, chacun sur sa ligne.
     val delayed = live?.status is RealtimeStatus.Delayed
     val disrupted = live?.status is RealtimeStatus.Disrupted
     // Contour seulement pour le train supprimé (erreur) et le trajet mis en avant (accent).
@@ -345,17 +346,20 @@ fun TripCard(travellers: List<Ticket>, highlight: TripHighlight? = null, live: L
                 depPlanned, t.from.ifBlank { stringResource(R.string.departure) }, filled = false,
                 real = depReal?.let { Ticket.formatTime(it) }, struck = cancelled,
                 note = when {
-                    cancelled -> null
-                    // « +N min » seulement quand le départ est en retard ; sinon une perturbation, jamais « À l'heure ».
-                    delayed -> stringResource(R.string.delay_minutes, "${(live!!.status as RealtimeStatus.Delayed).minutes}") to c.erreur
+                    cancelled || live == null -> null
+                    // « +N min » quand le départ est en retard ; « À l'heure » quand seule l'arrivée l'est.
+                    live.departureDelay > 0 -> stringResource(R.string.delay_minutes, "${live.departureDelay}") to c.erreur
+                    // Perturbation sans aucun retard chiffré : jamais « À l'heure ».
                     disrupted -> stringResource(R.string.trip_disrupted) to c.erreur
-                    live != null && live.onTime -> stringResource(R.string.on_time) to c.texteAccentDoux
+                    delayed || live.onTime -> stringResource(R.string.on_time) to c.texteAccentDoux
                     else -> null
                 },
             )
             StopLine(
                 arrPlanned, t.to.ifBlank { stringResource(R.string.arrival) }, filled = true,
                 real = arrReal?.let { Ticket.formatTime(it) }, struck = cancelled,
+                // Le retard à l'arrivée sur sa ligne ; rien quand l'arrivée est à l'heure (retard rattrapé).
+                note = if (!cancelled && live != null && live.arrivalDelay > 0) stringResource(R.string.delay_minutes, "${live.arrivalDelay}") to c.erreur else null,
             )
         }
         if (travellers.size > 1) {
@@ -395,7 +399,7 @@ private fun StopLine(
     real: String? = null,
     /** Train supprimé : heure et gare barrées. */
     struck: Boolean = false,
-    /** Mention à droite de la gare : « À l'heure » ou « +5 min », avec sa couleur. */
+    /** Mention à droite de la gare : « À l'heure », « +5 min » ou « Perturbation », avec sa couleur. */
     note: Pair<String, Color>? = null,
 ) {
     val c = Kit.couleurs

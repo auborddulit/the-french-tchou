@@ -123,6 +123,8 @@
     <string name="stops_cancelled">train cancelled</string>
     <string name="stops_stop_cancelled">stop at %1$s cancelled</string>
     <string name="stops_delayed">departure +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival">arrival +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival_no_time">arrival +%1$s min</string>
     <string name="stops_disrupted">disruption reported</string>
     <string name="stops_unknown">no delay reported</string>
     <string name="stops_on_time">on time</string>

@@ -14,9 +14,14 @@ data class LiveTrip(
     val status: RealtimeStatus,
     val departure: LocalDateTime,
     val arrival: LocalDateTime,
-    /** Retard en minutes, 0 si le train est à l'heure (ou en avance). */
-    val delayMinutes: Long,
 ) {
+    /** Retard au départ de la gare de montée, en minutes ; 0 s'il n'y en a pas (à l'heure, en avance, supprimé). */
+    val departureDelay: Long get() = (status as? RealtimeStatus.Delayed)?.departure ?: 0
+
+    /** Retard à l'arrivée à la gare de descente, en minutes (une estimation quand la source ne donne pas l'heure d'arrivée) ; 0 s'il n'y en a pas. */
+    val arrivalDelay: Long get() = (status as? RealtimeStatus.Delayed)?.arrival ?: 0
+
+
     /** Train supprimé, ou qui ne s'arrête plus à la gare de montée : pas de compte à rebours. */
     val cancelled: Boolean get() = status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted
     val onTime: Boolean get() = status is RealtimeStatus.OnTime
@@ -43,7 +48,7 @@ data class LiveTrip(
             // Comme l'écran du billet : la gare de montée telle que la nomme la liste des arrêts, à défaut celle du billet.
             val boardName = t.stops?.let { it.getOrNull(it.indexOfStation(t.from))?.name }
             val status = RealtimeStatus.of(rt, t.from, t.to, boardName)
-            if (status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted) return LiveTrip(status, dep, arr, 0)
+            if (status is RealtimeStatus.Cancelled || status is RealtimeStatus.StopDeleted) return LiveTrip(status, dep, arr)
             if (status is RealtimeStatus.Unknown) return null
             if (maxAge != null && Duration.between(rt.fetchedAt, now) > maxAge) return null
             // Même lecture que l'écran du billet : l'arrêt de montée, puis l'arrêt de descente.
@@ -55,7 +60,6 @@ data class LiveTrip(
                 status = status,
                 departure = if (delay > 0) dep.plusMinutes(delay) else dep,
                 arrival = if (arrDelay > 0) arr.plusMinutes(arrDelay) else arr,
-                delayMinutes = maxOf(delay, arrDelay),
             )
         }
 

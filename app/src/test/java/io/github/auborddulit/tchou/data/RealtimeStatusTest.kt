@@ -48,16 +48,18 @@ class RealtimeStatusTest {
 
     @Test fun retardAuDepart() {
         val r = rt(dep("10:05"), arr("12:07"), disrupted = true)
-        assertSame(RealtimeStatus.Delayed(5), r)
-        assertEquals(7, LiveTrip.of(t, r)!!.delayMinutes)
+        assertSame(RealtimeStatus.Delayed(5, 7), r)
+        assertEquals(5, LiveTrip.of(t, r)!!.departureDelay)
+        assertEquals(7, LiveTrip.of(t, r)!!.arrivalDelay)
     }
 
     @Test fun retardALArriveeSeulement() {
         val r = rt(dep("10:00"), arr("12:10"), disrupted = true)
-        assertSame(RealtimeStatus.Disrupted, r)
+        // Un retard chiffré à l'arrivée n'est plus une « perturbation » (ticket 62).
+        assertSame(RealtimeStatus.Delayed(0, 10), r)
         assertFalse(LiveTrip.of(t, r)!!.onTime)
         // Même sans drapeau de perturbation, le retard à l'arrivée n'est pas « à l'heure ».
-        assertSame(RealtimeStatus.Disrupted, rt(dep("10:00"), arr("12:10")))
+        assertSame(RealtimeStatus.Delayed(0, 10), rt(dep("10:00"), arr("12:10")))
     }
 
     @Test fun perturbationSansRetard() {
@@ -65,7 +67,8 @@ class RealtimeStatusTest {
         assertSame(RealtimeStatus.Disrupted, r)
         val live = LiveTrip.of(t, r)!!
         assertFalse(live.onTime)
-        assertEquals(0, live.delayMinutes)
+        assertEquals(0, live.departureDelay)
+        assertEquals(0, live.arrivalDelay)
     }
 
     @Test fun inconnu() {
@@ -83,13 +86,19 @@ class RealtimeStatusTest {
     @Test fun retardQuiFranchitMinuit() {
         val n = t.copy(departureTime = "23:50", arrivalTime = "01:30")
         val r = rt(StopUpdate("Gare A", "x", null, time("23:50"), null, time("00:05"), false))
-        assertEquals(RealtimeStatus.Delayed(15), RealtimeStatus.of(r, n.from, n.to))
+        // La source ne dit rien de l'arrivée : le retard du départ y est reporté.
+        assertEquals(RealtimeStatus.Delayed(15, 15), RealtimeStatus.of(r, n.from, n.to))
+    }
+
+    @Test fun avanceSansRetard() {
+        // Départ et arrivée en avance, sans perturbation signalée : à l'heure, jamais un retard nul ou négatif.
+        assertSame(RealtimeStatus.OnTime, rt(dep("09:58"), arr("11:55")))
     }
 
     @Test fun seulOnTimeEstSansProbleme() {
         assertFalse(RealtimeStatus.OnTime.problem)
         assertFalse(RealtimeStatus.Unknown.problem)
-        listOf(RealtimeStatus.Cancelled, RealtimeStatus.StopDeleted, RealtimeStatus.Delayed(3), RealtimeStatus.Disrupted)
+        listOf(RealtimeStatus.Cancelled, RealtimeStatus.StopDeleted, RealtimeStatus.Delayed(3, 0), RealtimeStatus.Delayed(0, 3), RealtimeStatus.Disrupted)
             .forEach { assertTrue(it.problem) }
     }
 
@@ -100,11 +109,13 @@ class RealtimeStatusTest {
 
     @Test fun retardAvecNomDeLaListeDesArrets() {
         val r = rt(depCentre("10:10"), arr("12:10"), disrupted = true)
-        assertEquals(RealtimeStatus.Disrupted, RealtimeStatus.of(r, ecrit.from, ecrit.to))
+        // Sans le nom de la liste des arrêts, le retard au départ n'est pas trouvé : seul celui de l'arrivée l'est.
+        assertEquals(RealtimeStatus.Delayed(0, 10), RealtimeStatus.of(r, ecrit.from, ecrit.to))
         val live = LiveTrip.of(ecrit, r)!!
-        assertEquals(RealtimeStatus.Delayed(10), live.status)
-        assertEquals(10, live.delayMinutes)
-        assertEquals(RealtimeStatus.Delayed(10), RealtimeStatus.of(r, ecrit.from, ecrit.to, "Gare A Centre"))
+        assertEquals(RealtimeStatus.Delayed(10, 10), live.status)
+        assertEquals(10, live.departureDelay)
+        assertEquals(10, live.arrivalDelay)
+        assertEquals(RealtimeStatus.Delayed(10, 10), RealtimeStatus.of(r, ecrit.from, ecrit.to, "Gare A Centre"))
     }
 
     @Test fun arretSupprimeAvecNomDeLaListeDesArrets() {
@@ -116,7 +127,7 @@ class RealtimeStatusTest {
 
     @Test fun sansListeDesArretsCommeAvant() {
         val r = rt(dep("10:05"), arr("12:07"), disrupted = true)
-        assertEquals(RealtimeStatus.Delayed(5), LiveTrip.of(t, r)!!.status)
-        assertEquals(RealtimeStatus.Delayed(5), LiveTrip.of(t.copy(stops = emptyList()), r)!!.status)
+        assertEquals(RealtimeStatus.Delayed(5, 7), LiveTrip.of(t, r)!!.status)
+        assertEquals(RealtimeStatus.Delayed(5, 7), LiveTrip.of(t.copy(stops = emptyList()), r)!!.status)
     }
 }

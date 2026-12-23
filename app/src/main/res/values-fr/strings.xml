@@ -126,6 +126,8 @@
     <string name="stops_cancelled">train supprimé</string>
     <string name="stops_stop_cancelled">arrêt supprimé à %1$s</string>
     <string name="stops_delayed">départ +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival">arrivée +%1$s min (%2$s)</string>
+    <string name="stops_delayed_arrival_no_time">arrivée +%1$s min</string>
     <string name="stops_disrupted">perturbation signalée</string>
     <string name="stops_unknown">aucun retard signalé</string>
     <string name="stops_on_time">à l\'heure</string>
