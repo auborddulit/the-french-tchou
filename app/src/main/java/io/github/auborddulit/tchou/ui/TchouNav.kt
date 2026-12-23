@@ -28,12 +28,14 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import io.github.auborddulit.tchou.ui.screens.TicketScreen
 import io.github.auborddulit.tchou.ui.screens.TripsScreen
+import io.github.auborddulit.tchou.ui.screens.WhatsNewScreen
 
 object Routes {
     const val TRIPS = "voyages"
     const val IMPORT = "import"
     const val SETTINGS = "reglages"
     const val ABOUT = "a-propos"
+    const val WHATS_NEW = "quoi-de-neuf"
     const val TICKET = "billet/{id}"
     const val CONTROL = "controle/{id}"
     const val EDIT = "modifier/{id}"
@@ -97,7 +99,10 @@ fun TchouNav(importRequests: Int, openRequest: OpenRequest? = null) {
                 SettingsScreen(onBack = { nav.popBackStack() }, onAbout = { nav.navigate(Routes.ABOUT) })
             }
             composable(Routes.ABOUT) {
-                AboutScreen(onBack = { nav.popBackStack() })
+                AboutScreen(onBack = { nav.popBackStack() }, onWhatsNew = { nav.navigate(Routes.WHATS_NEW) })
+            }
+            composable(Routes.WHATS_NEW) {
+                WhatsNewScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.TICKET, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()

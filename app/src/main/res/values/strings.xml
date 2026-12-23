@@ -314,7 +314,8 @@
     </plurals>
 
     <!-- À propos -->
-    <string name="about_version">Version %1$s (%2$s)</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="whats_new_empty">The changelog could not be read.</string>
     <string name="about_summary">Your SNCF train tickets in your pocket: the code to show the inspector, the stops and live updates.</string>
     <string name="about_free">Free software</string>
     <string name="about_free_text">The French Tchou is free software, distributed under the GNU GPL version 3 licence: you can use, study, modify and redistribute it. It comes with no warranty.</string>

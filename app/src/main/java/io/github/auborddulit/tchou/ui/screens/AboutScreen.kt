@@ -36,7 +36,7 @@ private const val SOURCE_URL = "https://github.com/auborddulit/the-french-tchou"
 private const val OPEN_DATA_URL = "https://transport.data.gouv.fr"
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onWhatsNew: () -> Unit) {
     val ctx = LocalContext.current
     val c = Kit.couleurs
     val licenceUrl = stringResource(R.string.about_licence_url)
@@ -54,11 +54,15 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Carte {
                 Text("The French Tchou", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = c.texte)
-                Text(
-                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME, "${BuildConfig.VERSION_CODE}"),
-                    fontSize = 14.sp, color = c.texteSecondaire,
-                )
                 Paragraph(stringResource(R.string.about_summary))
+            }
+
+            // La version, avec le journal des changements (guide du kit, § 8).
+            Carte(interieur = PaddingValues(0.dp), espacement = 0.dp) {
+                LigneReglage(
+                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                    valeur = stringResource(KitR.string.kit_quoi_de_neuf), onClick = onWhatsNew,
+                )
             }
 
             TitreSection(stringResource(R.string.about_free))

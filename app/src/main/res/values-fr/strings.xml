@@ -319,7 +319,8 @@
     </plurals>
 
     <!-- À propos -->
-    <string name="about_version">Version %1$s (%2$s)</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="whats_new_empty">Le journal des versions n\'a pas pu être lu.</string>
     <string name="about_summary">Tes billets de train SNCF dans ta poche : le code à présenter au contrôle, les arrêts et le temps réel.</string>
     <string name="about_free">Logiciel libre</string>
     <string name="about_free_text">The French Tchou est un logiciel libre, distribué sous la licence GNU GPL version 3 : tu peux l\'utiliser, l\'étudier, le modifier et le redistribuer. Il est fourni sans aucune garantie.</string>

@@ -23,7 +23,17 @@ Les nouvelles fonctions passent après la fiabilité.
 - **Un ticket par modification.** Il dit le besoin, le critère d'acceptation et la façon de vérifier.
 - **Une pull request par ticket**, qui le ferme (`Closes #12`). Le mot-clé reste en anglais : GitHub ne ferme le ticket qu'avec `Closes`, `Fixes` ou `Resolves`. Elle est compilée et testée automatiquement ; elle dit ce qui a été vérifié et ce qui ne l'a pas été.
 - **Le numéro de version augmente tout seul** à chaque fusion (`0.10.N`, donné par la fabrication commune du kit) ; on ne le change plus à la main.
+- **Le journal `CHANGELOG.md` est complété** par toute pull request qui change quelque chose de visible pour l'utilisateur (voir plus bas).
 - **Des tests** pour ce qui peut se tester sans téléphone : lecture des billets, calculs d'horaires, formats de données.
+
+### Le journal des versions (`CHANGELOG.md`)
+
+`CHANGELOG.md`, à la racine du dépôt, sert trois fois : c'est le journal du dépôt, l'écran « Quoi de neuf » de l'appli (le fichier est copié dans l'APK à la fabrication, rien à recopier à la main) et, pour sa première partie, les notes de chaque version publiée.
+
+- **Quand le compléter** : dans toute pull request qui change quelque chose que l'utilisateur voit ou remarque (un écran, un texte, un comportement, un billet mieux lu). Pas pour un changement interne (tests, rangement du code, documents).
+- **Comment** : une ligne `- …` ajoutée à la fin de la liste de la partie en cours (la première, par exemple `## 0.10 — décembre 2026`), sous `### Français` **et** sous `### English`, la même idée dans les deux langues. Une phrase courte, pour l'utilisateur, sans jargon ; en français, on le tutoie.
+- **Une partie par version X.Y** (0.10, 0.11…). Le troisième chiffre n'y figure pas : il n'est connu qu'après la fusion. Une nouvelle partie, placée en premier, ne commence que lorsque le propriétaire change `0.10` en `0.11` dans `app/build.gradle.kts`.
+- **La forme compte** : titre `## version — mois année` (le mois en français, l'appli le traduit en anglais), puis `### Français` et `### English`, puis des lignes de liste. L'écran n'affiche que ces listes. La partie « Versions précédentes » reste la dernière.
 
 ### Questions et réponses dans le ticket
 
