@@ -71,9 +71,9 @@
     <string name="ticket_no_code">Aucun code trouvé dans le PDF</string>
     <string name="ticket_add_calendar">Ajouter au calendrier</string>
     <string name="ticket_add_trip_calendar">Ajouter le voyage au calendrier</string>
-    <string name="ticket_padpermi_join">Rejoindre la gare de départ</string>
-    <string name="ticket_padpermi_continue">Continuer après l\'arrivée</string>
-    <string name="ticket_padpermi_help">Ouvre Padpermi avec la gare et l\'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.</string>
+    <string name="ticket_itinerary_join">Rejoindre la gare de départ</string>
+    <string name="ticket_itinerary_continue">Continuer après l\'arrivée</string>
+    <string name="ticket_itinerary_help">Ouvre %1$s avec la gare et l\'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.</string>
     <string name="ticket_saved_offline">Enregistré sur le téléphone · disponible hors ligne</string>
     <string name="ticket_delete_title">Supprimer ce billet ?</string>
     <string name="ticket_delete_text">Le billet et son PDF seront effacés du téléphone.</string>

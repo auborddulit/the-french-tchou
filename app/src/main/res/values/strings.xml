@@ -71,9 +71,9 @@
     <string name="ticket_no_code">No code found in the PDF</string>
     <string name="ticket_add_calendar">Add to calendar</string>
     <string name="ticket_add_trip_calendar">Add trip to calendar</string>
-    <string name="ticket_padpermi_join">Get to the departure station</string>
-    <string name="ticket_padpermi_continue">Continue after arrival</string>
-    <string name="ticket_padpermi_help">Opens Padpermi with only the station and time. Your name, reference and code never leave Tchou.</string>
+    <string name="ticket_itinerary_join">Get to the departure station</string>
+    <string name="ticket_itinerary_continue">Continue after arrival</string>
+    <string name="ticket_itinerary_help">Opens %1$s with only the station and time. Your name, reference and code never leave Tchou.</string>
     <string name="ticket_saved_offline">Saved on your phone · available offline</string>
     <string name="ticket_delete_title">Delete this ticket?</string>
     <string name="ticket_delete_text">The ticket and its PDF will be erased from your phone.</string>
