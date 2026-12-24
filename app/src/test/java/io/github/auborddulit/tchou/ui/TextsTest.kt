@@ -1,5 +1,6 @@
 package io.github.auborddulit.tchou.ui
 
+import io.github.auborddulit.tchou.data.DirtyHurryLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,9 +77,17 @@ class TextsTest {
         assertEquals("Temps réel de 15:12", fr.getValue("realtime_at").replace("%1\$s", "15:12"))
         assertEquals("Temps réel du 07/12 à 23:50", fr.getValue("realtime_on").replace("%1\$s", "07/12").replace("%2\$s", "23:50"))
         assertEquals("Temps réel pas encore actualisé", fr["realtime_never"])
-        assertEquals("Rejoindre la gare de départ", fr["ticket_padpermi_join"])
-        assertEquals("Continuer après l'arrivée", fr["ticket_padpermi_continue"])
+        assertEquals("Rejoindre la gare de départ", fr["ticket_itinerary_join"])
+        assertEquals("Continuer après l'arrivée", fr["ticket_itinerary_continue"])
         assertEquals("Billet 2", fr.getValue("ticket_number").replace("%1\$s", "2"))
+    }
+
+    /** L'aide sous les boutons nomme l'appli trouvée : Dirty Hurry, ou Padpermi, son ancien nom. */
+    @Test fun aideDeLAppliDItineraires() {
+        for (app in DirtyHurryLink.App.entries) {
+            assertTrue(fr.getValue("ticket_itinerary_help").replace("%1\$s", app.label).startsWith("Ouvre ${app.label} avec la gare et l'heure seulement."))
+            assertTrue(en.getValue("ticket_itinerary_help").replace("%1\$s", app.label).startsWith("Opens ${app.label} with only the station and time."))
+        }
     }
 
     @Test fun signalementSansEnvoiNiBillet() {

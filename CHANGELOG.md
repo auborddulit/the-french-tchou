@@ -16,6 +16,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Les petits messages sont remplacés par un bandeau en bas de l'écran.
 - Nouvel écran « Quoi de neuf », depuis « À propos ».
 - « À propos » est rangé autrement : ce que l'appli envoie sur Internet, la licence, les bibliothèques.
+- Padpermi devient Dirty Hurry : « Rejoindre la gare de départ » et « Continuer après l'arrivée » marchent avec les deux applis.
 
 ### English
 
@@ -28,6 +29,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Short pop-up messages are replaced by a banner at the bottom of the screen.
 - New “What's new” screen, opened from “About”.
 - “About” is reorganised: what the app sends over the Internet, the licence, the libraries.
+- Padpermi becomes Dirty Hurry: “Get to the departure station” and “Continue after arrival” work with both apps.
 
 ## Versions précédentes · Earlier versions
 

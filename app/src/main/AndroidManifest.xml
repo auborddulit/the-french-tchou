@@ -46,7 +46,7 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <!-- Lien de Padpermi : tchou://billet?date=…&de=…&a=…&heure=… -->
+            <!-- Lien de Dirty Hurry (ou de Padpermi, son ancien nom) : tchou://billet?date=…&de=…&a=…&heure=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -67,7 +67,8 @@
     </application>
 
     <queries>
-        <!-- Padpermi, pour savoir s'il est installé (boutons de l'écran du billet) -->
+        <!-- Dirty Hurry et Padpermi (son ancien nom), pour savoir si l'un est installé (boutons de l'écran du billet) -->
+        <package android:name="io.github.auborddulit.dirtyhurry" />
         <package android:name="io.github.auborddulit.padpermi" />
         <intent>
             <action android:name="android.intent.action.VIEW" />

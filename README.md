@@ -58,8 +58,8 @@ Ce que l'appli envoie sur Internet :
 
 Et rien d'autre :
 
-- Les boutons « Rejoindre la gare de départ » et « Continuer après l'arrivée » n'apparaissent que si Padpermi est installé. Un appui lui envoie, sur le téléphone, la gare et l'heure seulement (jamais ton nom, ta référence, ta voiture, ta place ni ton code) ; Tchou n'ajoute aucune connexion réseau.
-- Padpermi peut aussi ouvrir un de tes billets dans Tchou (lien `tchou://billet?date=…&de=…&a=…&heure=…`). Tchou cherche le billet sur ton téléphone et ne répond rien à Padpermi, pas même « trouvé » ou « pas trouvé » ; aucune connexion réseau.
+- Les boutons « Rejoindre la gare de départ » et « Continuer après l'arrivée » n'apparaissent que si Dirty Hurry (ou Padpermi, son ancien nom) est installé. Un appui lui envoie, sur le téléphone, la gare et l'heure seulement (jamais ton nom, ta référence, ta voiture, ta place ni ton code) ; Tchou n'ajoute aucune connexion réseau.
+- Dirty Hurry peut aussi ouvrir un de tes billets dans Tchou (lien `tchou://billet?date=…&de=…&a=…&heure=…`). Tchou cherche le billet sur ton téléphone et ne lui répond rien, pas même « trouvé » ou « pas trouvé » ; aucune connexion réseau.
 - Le compteur du volume téléchargé pour le temps réel (données mobiles et Wi-Fi, journée en cours seulement) reste sur le téléphone : il n'est envoyé nulle part, et le réglage d'actualisation n'ajoute aucune connexion.
 
 ## Licence

@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        // Lien de Padpermi : on ouvre le billet ou la liste, sans rien renvoyer à l'appli qui l'a envoyé.
+        // Lien de Dirty Hurry (ou de Padpermi, son ancien nom) : on ouvre le billet ou la liste, sans rien renvoyer à l'appli qui l'a envoyé.
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme == "tchou") {
             val request = TchouLink.parse(intent.data?.toString())
             val ticket = request?.let { TchouLink.find(it, app.tickets.tickets.value) }
