@@ -6,8 +6,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Le lien `tchou://billet?date=2026-12-20&de=…&a=…&heure=08:12` envoyé par Padpermi (même format dans les deux
- * applis). Tchou n'envoie rien en retour : il ouvre le billet, ou la liste des voyages.
+ * Le lien `tchou://billet?date=2026-12-20&de=…&a=…&heure=08:12` envoyé par Dirty Hurry, ou par Padpermi, son ancien
+ * nom (même format dans les deux applis). Tchou n'envoie rien en retour : il ouvre le billet, ou la liste des voyages.
  */
 object TchouLink {
     /** Ce que le lien demande : le train du [date] de la gare [from] à la gare [to], parti à [time]. */

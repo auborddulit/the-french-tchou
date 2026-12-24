@@ -4,7 +4,7 @@ import android.content.Context
 import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.data.DataSource
 import io.github.auborddulit.tchou.data.DayUsage
-import io.github.auborddulit.tchou.data.PadpermiLink
+import io.github.auborddulit.tchou.data.DirtyHurryLink
 import io.github.auborddulit.tchou.data.Problem
 import io.github.auborddulit.tchou.data.RealtimeAge
 import io.github.auborddulit.tchou.data.RealtimeMode
@@ -77,9 +77,9 @@ fun Context.text(a: RealtimeAge): String = when (a) {
     is RealtimeAge.Earlier -> getString(R.string.realtime_on, a.day, a.time)
 }
 
-fun Context.text(k: PadpermiLink.Kind): String = when (k) {
-    PadpermiLink.Kind.JOIN -> getString(R.string.ticket_padpermi_join)
-    PadpermiLink.Kind.CONTINUE -> getString(R.string.ticket_padpermi_continue)
+fun Context.text(k: DirtyHurryLink.Kind): String = when (k) {
+    DirtyHurryLink.Kind.JOIN -> getString(R.string.ticket_itinerary_join)
+    DirtyHurryLink.Kind.CONTINUE -> getString(R.string.ticket_itinerary_continue)
 }
 
 fun Context.text(s: DataSource): String = when (s) {

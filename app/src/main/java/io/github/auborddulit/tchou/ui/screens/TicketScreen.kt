@@ -65,8 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.auborddulit.tchou.R
 import io.github.auborddulit.tchou.app
+import io.github.auborddulit.tchou.data.DirtyHurryLink
 import io.github.auborddulit.tchou.data.LiveTrip
-import io.github.auborddulit.tchou.data.PadpermiLink
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.connectionWait
@@ -268,21 +268,24 @@ fun TicketScreen(
                 stringResource(if (journey.size > 1) R.string.ticket_add_trip_calendar else R.string.ticket_add_calendar),
                 onClick = { addToCalendar(ctx, journey) }, icone = Icons.Outlined.CalendarMonth,
             )
-            // Padpermi : seulement s'il est installé, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
+            // Dirty Hurry (ou Padpermi, son ancien nom) : seulement si l'appli est installée, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
             var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
             LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); now = java.time.LocalDateTime.now(Ticket.ZONE) } }
             val homeLive by ctx.app.trains.live.collectAsStateWithLifecycle()
-            val padpermiActions = remember(journey, now, realtime, homeLive) {
-                if (!padpermiInstalled(ctx)) emptyList()
-                else PadpermiLink.actions(journey, now) { leg ->
+            val itineraryApp = remember(now) { DirtyHurryLink.find { itineraryAppInstalled(ctx, it) } }
+            val itineraryActions = remember(itineraryApp, journey, now, realtime, homeLive) {
+                if (itineraryApp == null) emptyList()
+                else DirtyHurryLink.actions(itineraryApp, journey, now) { leg ->
                     val info = if (leg.id == t.id) realtime ?: ctx.app.trains.knownRealtime(leg) else ctx.app.trains.knownRealtime(leg)
                     LiveTrip.of(leg, info)
                 }
             }
-            padpermiActions.forEach { a -> BoutonSecondaire(ctx.text(a.kind), onClick = { openPadpermi(ctx, a.link) }) }
-            if (padpermiActions.isNotEmpty()) {
+            if (itineraryApp != null && itineraryActions.isNotEmpty()) {
+                itineraryActions.forEach { a ->
+                    BoutonSecondaire(ctx.text(a.kind), onClick = { openItineraryApp(ctx, itineraryApp, a.link) })
+                }
                 Text(
-                    stringResource(R.string.ticket_padpermi_help),
+                    stringResource(R.string.ticket_itinerary_help, itineraryApp.label),
                     fontSize = 13.sp, color = c.texteSecondaire, lineHeight = 18.sp,
                 )
             }
@@ -377,15 +380,15 @@ private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
     }
 }
 
-private fun padpermiIntent(link: String) =
-    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(PadpermiLink.PACKAGE)
+private fun itineraryIntent(app: DirtyHurryLink.App, link: String) =
+    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(app.id)
 
-private fun padpermiInstalled(ctx: Context): Boolean =
-    runCatching { padpermiIntent("padpermi://itineraire").resolveActivity(ctx.packageManager) != null }.getOrDefault(false)
+private fun itineraryAppInstalled(ctx: Context, app: DirtyHurryLink.App): Boolean =
+    runCatching { itineraryIntent(app, app.base).resolveActivity(ctx.packageManager) != null }.getOrDefault(false)
 
-/** Le lien ne va qu'à Padpermi ; si l'ouverture échoue, on ne fait rien. */
-private fun openPadpermi(ctx: Context, link: String) {
-    runCatching { ctx.startActivity(padpermiIntent(link)) }
+/** Le lien ne va qu'à l'appli trouvée ; si l'ouverture échoue, on ne fait rien. */
+private fun openItineraryApp(ctx: Context, app: DirtyHurryLink.App, link: String) {
+    runCatching { ctx.startActivity(itineraryIntent(app, link)) }
 }
 
 private fun openPdf(ctx: Context, t: Ticket) {
