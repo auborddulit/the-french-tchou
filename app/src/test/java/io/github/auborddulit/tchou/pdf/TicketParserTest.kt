@@ -211,6 +211,64 @@ class TicketParserTest {
         checkInoui(inouiLignes + "\n" + inouiConditions)
     }
 
+    // ---------------------------------------------------------------- classe en exposant (ticket 69)
+
+    /** Le « e » en exposant sort seul, sur la ligne d'avant celle de la classe. */
+    private val interciteExposant = """
+        Nom : DUPONT MARTIN
+        Prénom : Camille
+        Voyageur : Adulte
+        JEUDI 14 JANVIER 2027
+        Prix du billet : 48,00 EUR
+        09h12
+        LYON PART DIEU
+        e
+        INTERCITÉS 3854 - 2 CLASSE
+        4h28
+        Voiture 8 Place 36
+        13h40
+        NANTES
+        Dossier voyage : QZ7KPM
+    """.trimIndent()
+
+    private fun checkIntercites(text: String, travelClass: String) {
+        val p = TicketParser.parse(text)
+        assertEquals("Intercités", p.operator)
+        assertEquals("3854", p.trainNumber)
+        assertEquals(LocalDate.of(2027, 1, 14), p.date)
+        assertEquals("09:12", p.departureTime)
+        assertEquals("Lyon Part Dieu", p.from)
+        assertEquals("13:40", p.arrivalTime)
+        assertEquals("Nantes", p.to)
+        assertEquals("8", p.coach)
+        assertEquals("36", p.seat)
+        assertEquals(travelClass, p.travelClass)
+        assertEquals("QZ7KPM", p.reference)
+        assertEquals("Camille DUPONT MARTIN", p.passenger)
+        assertEquals("48,00 €", p.price)
+    }
+
+    @Test
+    fun classeAvecExposantSepare() {
+        checkIntercites(interciteExposant, "2")
+        checkIntercites(interciteExposant.replace("\ne\n", "\nre\n").replace("2 CLASSE", "1 CLASSE"), "1")
+        checkIntercites(interciteExposant.replace("\ne\n", "\nère\n").replace("2 CLASSE", "1 CLASSE"), "1")
+    }
+
+    @Test
+    fun classeAvecExposantEnPlace() {
+        for ((written, expected) in listOf("2e" to "2", "1re" to "1", "1ère" to "1")) {
+            checkIntercites(interciteExposant.replace("\ne\n", "\n").replace("2 CLASSE", "$written CLASSE"), expected)
+        }
+    }
+
+    @Test
+    fun chiffreQuiNEstPasUneClasse() {
+        for (text in listOf("3854 CLASSE", "3 CLASSE", "12 CLASSE", "1,2 CLASSE", "Voiture 2", "Voiture 2\nCLASSE")) {
+            assertEquals(text, "", TicketParser.travelClass(text))
+        }
+    }
+
     @Test
     fun titreJamaisPrisPourUneGare() {
         // Titres et nom du voyageur placés juste après les heures, avant les gares.

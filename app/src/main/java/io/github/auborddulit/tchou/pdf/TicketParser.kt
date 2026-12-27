@@ -244,6 +244,9 @@ object TicketParser {
     fun travelClass(flat: String): String {
         Regex("""\bClasse\s*:?\s*(\d)\b""", RegexOption.IGNORE_CASE).find(flat)?.let { return it.groupValues[1] }
         Regex("""\b(\d)\s*(?:re|ère|e|nde|de)\s+classe\b""", RegexOption.IGNORE_CASE).find(flat)?.let { return it.groupValues[1] }
+        // « 2 CLASSE » : sur les billets « Mon billet », le « e » en exposant tombe sur une autre ligne à
+        // l'extraction. Seul un 1 ou un 2 isolé, sur la même ligne, compte.
+        Regex("""(?<![\p{L}\d.,])([12])[ \t]+classe\b""", RegexOption.IGNORE_CASE).find(flat)?.let { return it.groupValues[1] }
         return ""
     }
 
