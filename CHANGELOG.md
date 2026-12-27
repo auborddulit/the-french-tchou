@@ -17,6 +17,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Nouvel écran « Quoi de neuf », depuis « À propos ».
 - « À propos » est rangé autrement : ce que l'appli envoie sur Internet, la licence, les bibliothèques.
 - Padpermi devient Dirty Hurry : « Rejoindre la gare de départ » et « Continuer après l'arrivée » marchent avec les deux applis.
+- Billets « Mon billet » (Intercités, TGV INOUI) : la classe est bien lue.
 
 ### English
 
@@ -30,6 +31,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - New “What's new” screen, opened from “About”.
 - “About” is reorganised: what the app sends over the Internet, the licence, the libraries.
 - Padpermi becomes Dirty Hurry: “Get to the departure station” and “Continue after arrival” work with both apps.
+- “Mon billet” tickets (Intercités, TGV INOUI): the travel class is read correctly.
 
 ## Versions précédentes · Earlier versions
 
