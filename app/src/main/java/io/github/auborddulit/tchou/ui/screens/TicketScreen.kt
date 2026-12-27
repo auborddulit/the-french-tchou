@@ -69,7 +69,7 @@ import io.github.auborddulit.tchou.data.DirtyHurryLink
 import io.github.auborddulit.tchou.data.LiveTrip
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.pretty
-import io.github.auborddulit.tchou.data.connectionWait
+import io.github.auborddulit.tchou.data.calendarEvent
 import io.github.auborddulit.tchou.data.journeyOf
 import io.github.auborddulit.tchou.data.travellersOf
 import io.github.auborddulit.tchou.ui.TravellerSwitch
@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.auborddulit.tchou.ui.InfoCell
+import io.github.auborddulit.tchou.ui.calendarTexts
 import io.github.auborddulit.tchou.ui.CarteTouchable
 import io.github.auborddulit.tchou.ui.FondDuCode
 import io.github.auborddulit.kit.BoutonSecondaire
@@ -88,7 +89,6 @@ import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.base.R as KitR
 import io.github.auborddulit.tchou.ui.PastilleIcone
 import io.github.auborddulit.tchou.ui.dateFormat
-import io.github.auborddulit.tchou.ui.seatDetails
 import io.github.auborddulit.tchou.ui.text
 import io.github.auborddulit.tchou.ui.textLocale
 import io.github.auborddulit.tchou.ui.travellerLabel
@@ -265,8 +265,8 @@ fun TicketScreen(
 
             val journey = remember(t, tickets) { journeyOf(t, tickets) }
             BoutonSecondaire(
-                stringResource(if (journey.size > 1) R.string.ticket_add_trip_calendar else R.string.ticket_add_calendar),
-                onClick = { addToCalendar(ctx, journey) }, icone = Icons.Outlined.CalendarMonth,
+                stringResource(R.string.ticket_add_calendar),
+                onClick = { addToCalendar(ctx, t, journey) }, icone = Icons.Outlined.CalendarMonth,
             )
             // Dirty Hurry (ou Padpermi, son ancien nom) : seulement si l'appli est installée, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
             var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
@@ -330,43 +330,17 @@ fun TicketScreen(
     }
 }
 
-/**
- * Un seul événement pour tout le voyage (correspondances comprises), comme le fichier
- * calendrier de SNCF Connect : titre « Départ → Arrivée », lieu = gare de départ,
- * et le détail de chaque train dans la description.
- */
-private fun addToCalendar(ctx: Context, journey: List<Ticket>) {
-    val first = journey.first()
-    val last = journey.last()
-    val start = first.departure?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
-    val end = last.arrival?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
-    val total = first.departure?.let { d -> last.arrival?.let { a -> java.time.Duration.between(d, a) } }
-
-    val description = buildString {
-        appendLine(ctx.getString(R.string.calendar_heading))
-        appendLine("${first.from} → ${last.to}")
-        first.departure?.let { appendLine(ctx.getString(R.string.calendar_departure, it.format(ctx.dateFormat("EEEE d MMM")), Ticket.formatTime(first.depTime))) }
-        appendLine(ctx.getString(R.string.calendar_arrival, Ticket.formatTime(last.arrTime)))
-        total?.let { if (!it.isNegative) appendLine(ctx.getString(R.string.calendar_duration, it.pretty())) }
-        appendLine()
-        journey.forEachIndexed { i, leg ->
-            if (i > 0) connectionWait(journey[i - 1], leg)?.let { appendLine(ctx.getString(R.string.calendar_connection, leg.from, it.pretty())) }
-            appendLine("${leg.title} · ${Ticket.formatTime(leg.depTime)} ${leg.from} → ${Ticket.formatTime(leg.arrTime)} ${leg.to}")
-            val seat = ctx.seatDetails(leg)
-            if (seat.isNotEmpty()) appendLine("    " + seat.joinToString(" - "))
-        }
-        val refs = journey.map { it.reference }.filter { it.isNotBlank() }.distinct()
-        if (refs.isNotEmpty()) {
-            appendLine()
-            append(ctx.resources.getQuantityString(R.plurals.calendar_references, refs.size, refs.joinToString(", ")))
-        }
-    }.trim()
+/** Un événement pour le billet affiché ; [journey] sert à noter la correspondance avec le train voisin. */
+private fun addToCalendar(ctx: Context, ticket: Ticket, journey: List<Ticket>) {
+    val event = calendarEvent(ticket, journey, ctx.calendarTexts())
+    val start = event.start?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
+    val end = event.end?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
 
     val intent = Intent(Intent.ACTION_INSERT).apply {
         data = CalendarContract.Events.CONTENT_URI
-        putExtra(CalendarContract.Events.TITLE, "${first.from} → ${last.to}")
-        if (first.from.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, first.from)
-        putExtra(CalendarContract.Events.DESCRIPTION, description)
+        putExtra(CalendarContract.Events.TITLE, event.title)
+        if (event.location.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, event.location)
+        putExtra(CalendarContract.Events.DESCRIPTION, event.description)
         if (start != null) putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
         if (end != null) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
         putExtra(CalendarContract.Events.EVENT_TIMEZONE, Ticket.ZONE.id)

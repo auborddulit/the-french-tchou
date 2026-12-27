@@ -70,7 +70,6 @@
     <string name="ticket_code_help">Full-screen code, maximum brightness</string>
     <string name="ticket_no_code">No code found in the PDF</string>
     <string name="ticket_add_calendar">Add to calendar</string>
-    <string name="ticket_add_trip_calendar">Add trip to calendar</string>
     <string name="ticket_itinerary_join">Get to the departure station</string>
     <string name="ticket_itinerary_continue">Continue after arrival</string>
     <string name="ticket_itinerary_help">Opens %1$s with only the station and time. Your name, reference and code never leave Tchou.</string>
@@ -87,11 +86,9 @@
     <string name="calendar_departure">Departure on %1$s, %2$s</string>
     <string name="calendar_arrival">Arrival at %1$s</string>
     <string name="calendar_duration">Duration: %1$s</string>
-    <string name="calendar_connection">Change at %1$s: %2$s</string>
-    <plurals name="calendar_references">
-        <item quantity="one">Reference: %1$s</item>
-        <item quantity="other">References: %1$s</item>
-    </plurals>
+    <string name="calendar_connection_next">Change at %1$s: %2$s, then %3$s</string>
+    <string name="calendar_connection_previous">After %1$s, change at %2$s: %3$s</string>
+    <string name="calendar_reference">Reference: %1$s</string>
 
     <!-- Contrôle -->
     <string name="control_brightness">Max brightness</string>

@@ -2,6 +2,7 @@ package io.github.auborddulit.tchou.ui
 
 import android.content.Context
 import io.github.auborddulit.tchou.R
+import io.github.auborddulit.tchou.data.CalendarTexts
 import io.github.auborddulit.tchou.data.DataSource
 import io.github.auborddulit.tchou.data.DayUsage
 import io.github.auborddulit.tchou.data.DirtyHurryLink
@@ -10,8 +11,11 @@ import io.github.auborddulit.tchou.data.RealtimeAge
 import io.github.auborddulit.tchou.data.RealtimeMode
 import io.github.auborddulit.tchou.data.Ticket
 import io.github.auborddulit.tchou.data.TripHighlight
+import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.travellerName
 import io.github.auborddulit.tchou.opendata.ImportStep
+import java.time.Duration
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -104,6 +108,21 @@ fun Context.seatDetails(t: Ticket): List<String> = buildList {
     if (t.coach.isNotBlank()) add(getString(R.string.coach_value, t.coach))
     if (t.seat.isNotBlank()) add(getString(R.string.seat_value, t.seat))
     if (isEmpty() && t.travelClass.isNotBlank()) add(getString(R.string.class_value, t.travelClass))
+}
+
+/** Les textes de la note d'un événement d'agenda. */
+fun Context.calendarTexts(): CalendarTexts = object : CalendarTexts {
+    override val heading = getString(R.string.calendar_heading)
+    override fun departure(date: LocalDate, time: String) =
+        getString(R.string.calendar_departure, date.format(dateFormat("EEEE d MMM")), time)
+    override fun arrival(time: String) = getString(R.string.calendar_arrival, time)
+    override fun duration(duration: Duration) = getString(R.string.calendar_duration, duration.pretty())
+    override fun seat(ticket: Ticket) = seatDetails(ticket)
+    override fun nextTrain(station: String, wait: Duration, train: String) =
+        getString(R.string.calendar_connection_next, station, wait.pretty(), train)
+    override fun previousTrain(train: String, station: String, wait: Duration) =
+        getString(R.string.calendar_connection_previous, train, station, wait.pretty())
+    override fun reference(reference: String) = getString(R.string.calendar_reference, reference)
 }
 
 /**
