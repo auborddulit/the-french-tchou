@@ -70,7 +70,6 @@
     <string name="ticket_code_help">Code en plein écran, luminosité au maximum</string>
     <string name="ticket_no_code">Aucun code trouvé dans le PDF</string>
     <string name="ticket_add_calendar">Ajouter au calendrier</string>
-    <string name="ticket_add_trip_calendar">Ajouter le voyage au calendrier</string>
     <string name="ticket_itinerary_join">Rejoindre la gare de départ</string>
     <string name="ticket_itinerary_continue">Continuer après l\'arrivée</string>
     <string name="ticket_itinerary_help">Ouvre %1$s avec la gare et l\'heure seulement. Ton nom, ta référence et ton code ne quittent pas Tchou.</string>
@@ -87,12 +86,9 @@
     <string name="calendar_departure">Départ le %1$s, %2$s</string>
     <string name="calendar_arrival">Arrivée à %1$s</string>
     <string name="calendar_duration">Durée : %1$s</string>
-    <string name="calendar_connection">Correspondance à %1$s : %2$s</string>
-    <plurals name="calendar_references">
-        <item quantity="one">Référence : %1$s</item>
-        <item quantity="many">Références : %1$s</item>
-        <item quantity="other">Références : %1$s</item>
-    </plurals>
+    <string name="calendar_connection_next">Correspondance à %1$s : %2$s, puis %3$s</string>
+    <string name="calendar_connection_previous">Après %1$s, correspondance à %2$s : %3$s</string>
+    <string name="calendar_reference">Référence : %1$s</string>
 
     <!-- Contrôle -->
     <string name="control_brightness">Luminosité max</string>
