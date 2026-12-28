@@ -18,7 +18,7 @@ Tu importes le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, 
 - Lecture automatique des infos, toutes modifiables avant l'enregistrement.
 - Liste des voyages à venir et passés, avec les correspondances.
 - Code du billet en plein écran, luminosité au maximum et écran maintenu allumé.
-- Ajout au calendrier : un événement par billet, avec la correspondance notée.
+- Ajout au calendrier : un événement par train, avec le train, la voiture et la place en lieu, les passagers, la référence, la correspondance et un lien vers le billet.
 - Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
 - En français ou en anglais.
 - Sauvegarde et restauration de tous les billets dans un fichier ZIP.
@@ -60,6 +60,7 @@ Et rien d'autre :
 
 - Les boutons « Rejoindre la gare de départ » et « Continuer après l'arrivée » n'apparaissent que si Dirty Hurry (ou Padpermi, son ancien nom) est installé. Un appui lui envoie, sur le téléphone, la gare et l'heure seulement (jamais ton nom, ta référence, ta voiture, ta place ni ton code) ; Tchou n'ajoute aucune connexion réseau.
 - Dirty Hurry peut aussi ouvrir un de tes billets dans Tchou (lien `tchou://billet?date=…&de=…&a=…&heure=…`). Tchou cherche le billet sur ton téléphone et ne lui répond rien, pas même « trouvé » ou « pas trouvé » ; aucune connexion réseau.
+- « Ajouter au calendrier » remet à ton appli de calendrier, où tu valides l'événement, le nom des passagers, la référence, la voiture et la place. Si ton agenda est synchronisé en ligne, ces informations le suivent ; Tchou n'ajoute aucune connexion réseau.
 - Le compteur du volume téléchargé pour le temps réel (données mobiles et Wi-Fi, journée en cours seulement) reste sur le téléphone : il n'est envoyé nulle part, et le réglage d'actualisation n'ajoute aucune connexion.
 
 ## Licence
@@ -84,6 +85,6 @@ The French Tchou is a small, free Android app that keeps your SNCF train tickets
 
 **Install.** Download `TheFrenchTchou.apk` from the [latest release](../../releases/latest) on your phone and open it. What changes from one version to the next is in [CHANGELOG.md](CHANGELOG.md). To build the app yourself or to contribute, see [CONTRIBUTING.md](CONTRIBUTING.md) (in French).
 
-**Privacy.** No account, no ads, no analytics, no Google services. Your tickets never leave your phone. The app only connects to the Internet for train times: with open data it downloads public files, the same for everyone (the timetable from SNCF's open data server, live updates from transport.data.gouv.fr); with the SNCF API it sends the number and date of your trains and the stations you view, never your ticket or your name.
+**Privacy.** No account, no ads, no analytics, no Google services. Your tickets stay on your phone. If you use “Add to calendar”, the passenger names, booking reference, coach and seat are handed to your calendar app, which may sync them online. The app only connects to the Internet for train times: with open data it downloads public files, the same for everyone (the timetable from SNCF's open data server, live updates from transport.data.gouv.fr); with the SNCF API it sends the number and date of your trains and the stations you view, never your ticket or your name.
 
 **Licence.** Free software, GPL-3.0 or later, see [LICENSE](LICENSE). It comes with no warranty. Timetables: SNCF, ODbL licence.
