@@ -18,7 +18,7 @@ Tu importes le PDF reçu par mail, Tchou lit le billet tout seul (trajet, date, 
 - Lecture automatique des infos, toutes modifiables avant l'enregistrement.
 - Liste des voyages à venir et passés, avec les correspondances.
 - Code du billet en plein écran, luminosité au maximum et écran maintenu allumé.
-- Ajout au calendrier : un seul événement pour tout le voyage, correspondances comprises.
+- Ajout au calendrier : un événement par billet, avec la correspondance notée.
 - Thème clair, sombre ou système, et couleur d'accent (dont la couleur du thème Android).
 - En français ou en anglais.
 - Sauvegarde et restauration de tous les billets dans un fichier ZIP.
