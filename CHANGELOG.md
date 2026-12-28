@@ -19,6 +19,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Padpermi devient Dirty Hurry : « Rejoindre la gare de départ » et « Continuer après l'arrivée » marchent avec les deux applis.
 - Billets « Mon billet » (Intercités, TGV INOUI) : la classe est bien lue.
 - « Ajouter au calendrier » ajoute seulement le billet affiché, avec la correspondance notée dans l'événement.
+- Dans ton agenda, l'événement indique en lieu le train, la voiture et la place, avec une note plus courte et un lien vers le billet.
 
 ### English
 
@@ -34,6 +35,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Padpermi becomes Dirty Hurry: “Get to the departure station” and “Continue after arrival” work with both apps.
 - “Mon billet” tickets (Intercités, TGV INOUI): the travel class is read correctly.
 - “Add to calendar” adds only the ticket on screen, with the connection noted in the event.
+- In your calendar, the event shows the train, coach and seat as its location, with a shorter note and a link to the ticket.
 
 ## Versions précédentes · Earlier versions
 
