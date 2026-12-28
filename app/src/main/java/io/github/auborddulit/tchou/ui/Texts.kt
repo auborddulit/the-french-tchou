@@ -15,7 +15,6 @@ import io.github.auborddulit.tchou.data.pretty
 import io.github.auborddulit.tchou.data.travellerName
 import io.github.auborddulit.tchou.opendata.ImportStep
 import java.time.Duration
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -110,19 +109,25 @@ fun Context.seatDetails(t: Ticket): List<String> = buildList {
     if (isEmpty() && t.travelClass.isNotBlank()) add(getString(R.string.class_value, t.travelClass))
 }
 
-/** Les textes de la note d'un événement d'agenda. */
+/** Les textes d'un événement d'agenda. */
 fun Context.calendarTexts(): CalendarTexts = object : CalendarTexts {
-    override val heading = getString(R.string.calendar_heading)
-    override fun departure(date: LocalDate, time: String) =
-        getString(R.string.calendar_departure, date.format(dateFormat("EEEE d MMM")), time)
-    override fun arrival(time: String) = getString(R.string.calendar_arrival, time)
-    override fun duration(duration: Duration) = getString(R.string.calendar_duration, duration.pretty())
-    override fun seat(ticket: Ticket) = seatDetails(ticket)
+    override fun coach(coach: String) = getString(R.string.coach_value, coach)
+    override fun seat(seat: String) = getString(R.string.seat_value, seat)
+    override fun seats(seats: String) = getString(R.string.calendar_seats, seats)
+    override val firstClass = getString(R.string.calendar_class_first)
+    override val secondClass = getString(R.string.calendar_class_second)
+    override fun otherClass(travelClass: String) = getString(R.string.class_value, travelClass)
+    override fun passenger(name: String) = getString(R.string.calendar_passenger, name)
+    override fun unnamedPassenger(number: Int) = getString(R.string.ticket_number, "$number")
+    override fun reference(reference: String) = getString(R.string.calendar_reference, reference)
     override fun nextTrain(station: String, wait: Duration, train: String) =
         getString(R.string.calendar_connection_next, station, wait.pretty(), train)
+    override fun nextTrainTimes(train: String, departure: String, station: String, arrival: String?) =
+        if (arrival == null) getString(R.string.calendar_next_train_departure, train, departure, station)
+        else getString(R.string.calendar_next_train_times, train, departure, station, arrival)
     override fun previousTrain(train: String, station: String, wait: Duration) =
         getString(R.string.calendar_connection_previous, train, station, wait.pretty())
-    override fun reference(reference: String) = getString(R.string.calendar_reference, reference)
+    override val openInTchou = getString(R.string.calendar_open_in_tchou)
 }
 
 /**

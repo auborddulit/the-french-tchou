@@ -82,13 +82,16 @@
     <string name="edit_title">Edit ticket</string>
 
     <!-- Événement d'agenda -->
-    <string name="calendar_heading">Your trip</string>
-    <string name="calendar_departure">Departure on %1$s, %2$s</string>
-    <string name="calendar_arrival">Arrival at %1$s</string>
-    <string name="calendar_duration">Duration: %1$s</string>
-    <string name="calendar_connection_next">Change at %1$s: %2$s, then %3$s</string>
+    <string name="calendar_seats">Seats %1$s</string>
+    <string name="calendar_class_first">1st class</string>
+    <string name="calendar_class_second">2nd class</string>
+    <string name="calendar_passenger">Passenger: %1$s</string>
+    <string name="calendar_connection_next">Change at %1$s: %2$s,\nthen %3$s</string>
+    <string name="calendar_next_train_times">%1$s (%2$s → %3$s, %4$s)</string>
+    <string name="calendar_next_train_departure">%1$s (%2$s → %3$s)</string>
     <string name="calendar_connection_previous">After %1$s, change at %2$s: %3$s</string>
     <string name="calendar_reference">Reference: %1$s</string>
+    <string name="calendar_open_in_tchou">Ticket and code in The French Tchou</string>
 
     <!-- Contrôle -->
     <string name="control_brightness">Max brightness</string>

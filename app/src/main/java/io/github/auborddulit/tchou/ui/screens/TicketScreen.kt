@@ -266,7 +266,7 @@ fun TicketScreen(
             val journey = remember(t, tickets) { journeyOf(t, tickets) }
             BoutonSecondaire(
                 stringResource(R.string.ticket_add_calendar),
-                onClick = { addToCalendar(ctx, t, journey) }, icone = Icons.Outlined.CalendarMonth,
+                onClick = { addToCalendar(ctx, t, tickets) }, icone = Icons.Outlined.CalendarMonth,
             )
             // Dirty Hurry (ou Padpermi, son ancien nom) : seulement si l'appli est installée, et selon le temps réel déjà en mémoire (rien de plus n'est téléchargé).
             var now by remember { mutableStateOf(java.time.LocalDateTime.now(Ticket.ZONE)) }
@@ -330,16 +330,16 @@ fun TicketScreen(
     }
 }
 
-/** Un événement pour le billet affiché ; [journey] sert à noter la correspondance avec le train voisin. */
-private fun addToCalendar(ctx: Context, ticket: Ticket, journey: List<Ticket>) {
-    val event = calendarEvent(ticket, journey, ctx.calendarTexts())
+/** Un événement pour le train affiché ; [tickets] donne les autres passagers et les correspondances. */
+private fun addToCalendar(ctx: Context, ticket: Ticket, tickets: List<Ticket>) {
+    val event = calendarEvent(ticket, tickets, ctx.calendarTexts())
     val start = event.start?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
     val end = event.end?.atZone(Ticket.ZONE)?.toInstant()?.toEpochMilli()
 
     val intent = Intent(Intent.ACTION_INSERT).apply {
         data = CalendarContract.Events.CONTENT_URI
         putExtra(CalendarContract.Events.TITLE, event.title)
-        if (event.location.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, event.location)
+        putExtra(CalendarContract.Events.EVENT_LOCATION, event.location)
         putExtra(CalendarContract.Events.DESCRIPTION, event.description)
         if (start != null) putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
         if (end != null) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)

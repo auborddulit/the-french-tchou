@@ -1,6 +1,7 @@
 package io.github.auborddulit.tchou.data
 
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -8,6 +9,7 @@ import java.time.LocalTime
 /**
  * Le lien `tchou://billet?date=2026-12-20&de=…&a=…&heure=08:12` envoyé par Dirty Hurry, ou par Padpermi, son ancien
  * nom (même format dans les deux applis). Tchou n'envoie rien en retour : il ouvre le billet, ou la liste des voyages.
+ * Tchou écrit aussi ce lien dans la note des événements d'agenda.
  */
 object TchouLink {
     /** Ce que le lien demande : le train du [date] de la gare [from] à la gare [to], parti à [time]. */
@@ -28,6 +30,18 @@ object TchouLink {
         val time = runCatching { LocalTime.parse(params["heure"]?.trim().orEmpty()) }.getOrNull() ?: return null
         return Request(date, from, to, time)
     }
+
+    /** Le lien qui rouvre ce billet ; null s'il manque la date, l'heure de départ ou une gare ([parse] le refuserait). */
+    fun of(ticket: Ticket): String? {
+        val date = ticket.localDate ?: return null
+        val time = ticket.depTime ?: return null
+        val from = ticket.from.trim()
+        val to = ticket.to.trim()
+        if (from.isEmpty() || to.isEmpty()) return null
+        return "tchou://billet?date=$date&de=${encode(from)}&a=${encode(to)}&heure=${Ticket.formatTime(time)}"
+    }
+
+    private fun encode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     private fun decode(s: String): String = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
 
