@@ -13,8 +13,9 @@ import kotlinx.serialization.json.Json
 
 /**
  * Le thème et l'accent étaient enregistrés sous les noms de Tchou jusqu'à la 0.9.3 (« SYSTEM », « LIGHT »,
- * « VIOLET »…). Depuis la 0.10.0, ce sont les clés du kit graphisme (« systeme », « clair », « prune »…).
- * Conversion faite une fois, au premier lancement ; une valeur déjà convertie ne change pas.
+ * « VIOLET »…). Depuis la 0.10.0, ce sont les clés du kit graphisme (« systeme », « clair », « grenat »…).
+ * Conversion faite au lancement ; une valeur déjà convertie ne change pas. Un accent de l'ancienne palette du kit
+ * (« prune »…) donne celui qui le remplace.
  */
 object AnciensChoix {
     const val CLE_THEME = "theme"
@@ -24,13 +25,13 @@ object AnciensChoix {
 
     private val ACCENTS = mapOf(
         "SYSTEM" to Accent.SYSTEME,
-        "SARCELLE" to Accent.SARCELLE,
-        "BLEU" to Accent.BLEU,
-        // Violet s'appelle Prune dans le kit (même couleur).
-        "VIOLET" to Accent.PRUNE,
-        // « ORANGE » est devenu « AMBRE » en 0.3.4, puis « CUIVRE » en 0.5.0.
-        "CUIVRE" to Accent.CUIVRE, "AMBRE" to Accent.CUIVRE, "ORANGE" to Accent.CUIVRE,
-        "VERT" to Accent.VERT,
+        "SARCELLE" to Accent.TORRENT,
+        "BLEU" to Accent.GENTIANE,
+        // Violet s'est appelé Prune dans le kit, puis Grenat a remplacé Prune.
+        "VIOLET" to Accent.GRENAT,
+        // « ORANGE » est devenu « AMBRE » en 0.3.4, puis « CUIVRE » en 0.5.0 ; Abricot l'a remplacé.
+        "CUIVRE" to Accent.ABRICOT, "AMBRE" to Accent.ABRICOT, "ORANGE" to Accent.ABRICOT,
+        "VERT" to Accent.SAPIN,
         // Framboise et Ardoise ne sont pas dans le kit : retour à Système (décision du ticket 47).
         "FRAMBOISE" to Accent.SYSTEME, "ARDOISE" to Accent.SYSTEME,
     )
@@ -46,7 +47,7 @@ object AnciensChoix {
     fun accent(valeur: String?): String? = when {
         valeur == null -> null
         Accent.entries.any { it.cle == valeur } -> valeur
-        else -> (ACCENTS[valeur] ?: Accent.SYSTEME).cle
+        else -> (ACCENTS[valeur] ?: Accent.depuisCle(valeur)).cle
     }
 
     /**
