@@ -2,6 +2,4 @@
 <resources>
     <!-- Fond de la fenêtre avant l'affichage des écrans : celui du kit graphisme (blanc, ou noir en thème sombre). -->
     <color name="window_bg">@color/kit_fond</color>
-    <!-- Fond transparent, comme les Arcticons : seul le trait blanc apparaît. -->
-    <color name="ic_launcher_background">#00000000</color>
 </resources>

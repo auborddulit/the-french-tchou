@@ -21,6 +21,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - « Ajouter au calendrier » ajoute seulement le billet affiché, avec la correspondance notée dans l'événement.
 - Dans ton agenda, l'événement indique en lieu le train, la voiture et la place, avec une note plus courte et un lien vers le billet.
 - Six nouvelles couleurs d'accent, inspirées du Conflent : Grenat, Abricot, Genêt, Sapin, Torrent et Gentiane. La couleur que tu avais choisie devient celle qui la remplace.
+- Nouvelle icône : le même billet au trait, sur fond rose, dans le style commun à toutes mes applis.
 
 ### English
 
@@ -38,6 +39,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - “Add to calendar” adds only the ticket on screen, with the connection noted in the event.
 - In your calendar, the event shows the train, coach and seat as its location, with a shorter note and a link to the ticket.
 - Six new accent colours, inspired by the Conflent valley: Garnet, Apricot, Broom, Fir, Torrent and Gentian. The colour you had chosen becomes the one that replaces it.
+- New icon: the same line-drawn ticket, on a pink background, in the style shared by all my apps.
 
 ## Versions précédentes · Earlier versions
 
