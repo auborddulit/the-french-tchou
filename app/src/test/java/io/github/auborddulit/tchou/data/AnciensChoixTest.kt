@@ -19,17 +19,28 @@ class AnciensChoixTest {
     @Test
     fun `chaque ancien accent devient la cle du kit`() {
         assertEquals("systeme", AnciensChoix.accent("SYSTEM"))
-        assertEquals("sarcelle", AnciensChoix.accent("SARCELLE"))
-        assertEquals("bleu", AnciensChoix.accent("BLEU"))
-        assertEquals("prune", AnciensChoix.accent("VIOLET"))
-        assertEquals("cuivre", AnciensChoix.accent("CUIVRE"))
-        assertEquals("vert", AnciensChoix.accent("VERT"))
+        assertEquals("torrent", AnciensChoix.accent("SARCELLE"))
+        assertEquals("gentiane", AnciensChoix.accent("BLEU"))
+        assertEquals("grenat", AnciensChoix.accent("VIOLET"))
+        assertEquals("abricot", AnciensChoix.accent("CUIVRE"))
+        assertEquals("sapin", AnciensChoix.accent("VERT"))
     }
 
     @Test
-    fun `les noms d'avant Cuivre deviennent Cuivre`() {
-        assertEquals("cuivre", AnciensChoix.accent("AMBRE"))
-        assertEquals("cuivre", AnciensChoix.accent("ORANGE"))
+    fun `les noms d'avant Cuivre deviennent Abricot`() {
+        assertEquals("abricot", AnciensChoix.accent("AMBRE"))
+        assertEquals("abricot", AnciensChoix.accent("ORANGE"))
+    }
+
+    @Test
+    fun `un accent de l'ancienne palette du kit donne celui qui le remplace`() {
+        assertEquals("torrent", AnciensChoix.accent("sarcelle"))
+        assertEquals("gentiane", AnciensChoix.accent("bleu"))
+        assertEquals("grenat", AnciensChoix.accent("prune"))
+        assertEquals("abricot", AnciensChoix.accent("cuivre"))
+        assertEquals("genet", AnciensChoix.accent("ocre"))
+        assertEquals("sapin", AnciensChoix.accent("vert"))
+        assertEquals(mapOf("accent" to "grenat"), AnciensChoix.aReecrire("sombre", "prune"))
     }
 
     @Test
@@ -56,12 +67,12 @@ class AnciensChoixTest {
     fun `une valeur deja convertie ne change pas`() {
         ModeTheme.entries.forEach { assertEquals(it.cle, AnciensChoix.theme(it.cle)) }
         Accent.entries.forEach { assertEquals(it.cle, AnciensChoix.accent(it.cle)) }
-        assertTrue(AnciensChoix.aReecrire("sombre", "ocre").isEmpty())
+        assertTrue(AnciensChoix.aReecrire("sombre", "genet").isEmpty())
     }
 
     @Test
     fun `seuls le theme et l'accent sont reecrits`() {
-        assertEquals(mapOf("theme" to "sombre", "accent" to "prune"), AnciensChoix.aReecrire("DARK", "VIOLET"))
+        assertEquals(mapOf("theme" to "sombre", "accent" to "grenat"), AnciensChoix.aReecrire("DARK", "VIOLET"))
         assertEquals(mapOf("accent" to "systeme"), AnciensChoix.aReecrire("clair", "FRAMBOISE"))
         assertEquals(mapOf("theme" to "clair"), AnciensChoix.aReecrire("LIGHT", null))
     }
@@ -70,7 +81,7 @@ class AnciensChoixTest {
     fun `la cle convertie se relit avec les choix du kit`() {
         assertEquals(ModeTheme.SOMBRE, ModeTheme.depuisCle(AnciensChoix.theme("DARK")))
         assertEquals(ModeTheme.SYSTEME, ModeTheme.depuisCle(AnciensChoix.theme(null)))
-        assertEquals(Accent.PRUNE, Accent.depuisCle(AnciensChoix.accent("VIOLET")))
+        assertEquals(Accent.GRENAT, Accent.depuisCle(AnciensChoix.accent("VIOLET")))
         assertEquals(Accent.SYSTEME, Accent.depuisCle(AnciensChoix.accent("ARDOISE")))
         assertEquals(Accent.SYSTEME, Accent.depuisCle(AnciensChoix.accent(null)))
     }

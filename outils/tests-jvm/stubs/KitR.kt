@@ -8,11 +8,11 @@ object R {
         const val kit_theme_clair = 2
         const val kit_theme_sombre = 3
         const val kit_accent_systeme = 10
-        const val kit_accent_sarcelle = 11
-        const val kit_accent_bleu = 12
-        const val kit_accent_prune = 13
-        const val kit_accent_cuivre = 14
-        const val kit_accent_ocre = 15
-        const val kit_accent_vert = 16
+        const val kit_accent_grenat = 11
+        const val kit_accent_abricot = 12
+        const val kit_accent_genet = 13
+        const val kit_accent_sapin = 14
+        const val kit_accent_torrent = 15
+        const val kit_accent_gentiane = 16
     }
 }
